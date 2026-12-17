@@ -6,7 +6,7 @@ import {
   resolveFoundryResourceUrl,
 } from '@/lib/microsoft-decision';
 import { DEFAULT_PROFILES } from '@/lib/presets';
-import { executeSystemOneRequest } from '@/lib/s1-utils';
+import { executeSystemOneRequest, fetchModelsForProfile } from '@/lib/s1-utils';
 import {
   generateCurlSnippet,
   generatePythonSnippet,
@@ -136,6 +136,44 @@ describe('executeSystemOneRequest → Gemini Decisions', () => {
       payload
     );
     expect(run.error).toBe('[INVALID_ARGUMENT] API key not valid.');
+  });
+});
+
+describe('TypeSafe model discovery', () => {
+  test('uses the names from /v1/models, caches them and respects manual refresh', async () => {
+    const ts = profile('typesafe-ai-jev', { apiKey: 'test-discovery', useProxy: false });
+    nextResponse = () => Response.json({
+      models: [{ name: 'jev-preview' }, { name: 'jev-latest' }, { name: 'jev-preview' }],
+    });
+    expect(await fetchModelsForProfile(ts)).toEqual(['jev-preview', 'jev-latest']);
+    expect(calls[0].url).toBe('https://api.typesafe.ai/v1/models');
+    expect(calls[0].init.method).toBe('GET');
+    expect(headersOf(calls[0]).Authorization).toBe('Bearer test-discovery');
+
+    nextResponse = () => Response.json({ models: [{ name: 'jev-latest' }] });
+    expect(await fetchModelsForProfile(ts)).toEqual(['jev-preview', 'jev-latest']);
+    expect(calls).toHaveLength(1);
+    expect(await fetchModelsForProfile(ts, { forceRefresh: true })).toEqual(['jev-latest']);
+    expect(await fetchModelsForProfile(ts)).toEqual(['jev-latest']);
+    expect(calls).toHaveLength(2);
+  });
+
+  test('sends jev-preview as selected and keeps the resolved version in the response', async () => {
+    const ts = profile('typesafe-ai-jev', { apiKey: 'test-key', defaultModel: 'jev-preview' });
+    nextResponse = () => Response.json({ model: 'jev-1.16.0', answers: {} });
+    const run = await executeSystemOneRequest(ts, { state: payload.state, questions: payload.questions });
+    expect(bodyOf(calls[0]).model).toBe('jev-preview');
+    expect(run.model).toBe('jev-preview');
+    expect(run.response?.model).toBe('jev-1.16.0');
+  });
+
+  test('accepts the exact names returned by the proxy without filtering by prefix', async () => {
+    const ts = profile('typesafe-ai-jev', { apiKey: 'proxy-test' });
+    nextResponse = () => Response.json({ models: ['another-alias', 'jev-preview'] });
+    expect(await fetchModelsForProfile(ts)).toEqual(['another-alias', 'jev-preview']);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('/api/proxy');
+    expect(headersOf(calls[0])['x-s1-proxy-action']).toBe('models');
   });
 });
 

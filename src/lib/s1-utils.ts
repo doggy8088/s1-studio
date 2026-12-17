@@ -19,6 +19,7 @@ import {
   toGeminiDecisionsRequest,
   validateGeminiDecisionsPayload,
 } from './gemini-decisions';
+import { extractModelNames, modelDiscoveryUrls } from './model-discovery';
 import {
   isTypeSafeProfile,
   toTypeSafeRequest,
@@ -279,7 +280,8 @@ export function getCachedModelsForProfile(
 ): string[] | undefined {
   if (isLocalOllamaProfile(profile)) return undefined;
   const cacheKey = getProfileModelsCacheKey(profile);
-  if (memoryModelsCache.has(cacheKey)) {
+  // TypeSafe aliases may change between visits. Refresh them on the next page load.
+  if (isTypeSafeProfile(profile) || memoryModelsCache.has(cacheKey)) {
     return memoryModelsCache.get(cacheKey);
   }
   if (typeof window === 'undefined') return undefined;
@@ -305,7 +307,7 @@ export function setCachedModelsForProfile(
   if (isLocalOllamaProfile(profile) || models.length === 0) return;
   const cacheKey = getProfileModelsCacheKey(profile);
   memoryModelsCache.set(cacheKey, models);
-  if (typeof window === 'undefined') return;
+  if (isTypeSafeProfile(profile) || typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(MODELS_CACHE_STORAGE_KEY);
     const parsed: Record<string, string[]> = raw ? JSON.parse(raw) : {};
@@ -351,6 +353,13 @@ export function isProfileEndpointAndKeyValid(
   if (isLocalOllamaProfile(profile)) {
     return Boolean(discoveredModels && discoveredModels.length > 0);
   }
+  // Show an explicitly pinned version as text when the API only lists aliases.
+  if (
+    isTypeSafeProfile(profile) &&
+    !getSelectableModelsForProfile(profile, discoveredModels).includes(profile.defaultModel)
+  ) {
+    return false;
+  }
   const url = profile.baseUrl.trim();
   if (!url) return false;
   const isLocalhost = url.includes('localhost') || url.includes('127.0.0.1');
@@ -390,11 +399,8 @@ export function getDefaultModelsForProfile(profile: EndpointProfile): string[] {
   if (isLocalOllamaProfile(profile)) {
     return ['clef'];
   }
-  if (
-    profile.id === 'typesafe-ai-jev' ||
-    profile.baseUrl.includes('typesafe.ai')
-  ) {
-    return ['jev-latest'];
+  if (isTypeSafeProfile(profile)) {
+    return ['jev-latest', 'jev-preview'];
   }
   return ['clef', 'clef:27b', 'clef:cloud', 'jev-latest'];
 }
@@ -425,6 +431,7 @@ export function getSelectableModelsForProfile(
     discoveredModels && discoveredModels.length > 0
       ? discoveredModels
       : getDefaultModelsForProfile(profile);
+  if (isTypeSafeProfile(profile)) return baseList;
   const current = profile.defaultModel.trim();
   if (
     current &&
@@ -620,7 +627,7 @@ export async function diagnoseLocalOllama(
 
 /**
  * Query `/models` (and `/v1/models`, `/api/tags`) for a profile when its endpoint and API key are valid,
- * filtering for `clef` or `jev` related models.
+ * keeping the provider's list for TypeSafe and filtering for `clef` or `jev` elsewhere.
  * Caches API results for all profiles EXCEPT Local Ollama.
  */
 export async function fetchModelsForProfile(
@@ -674,8 +681,7 @@ export async function fetchModelsForProfile(
     headers['Authorization'] = `Bearer ${profile.apiKey.trim()}`;
   }
 
-  const discovered = new Set<string>();
-
+  let models: string[] = [];
   if (profile.useProxy) {
     try {
       const proxyHeaders: Record<string, string> = {
@@ -689,69 +695,27 @@ export async function fetchModelsForProfile(
         body: JSON.stringify({}),
       });
       if (res.ok) {
-        const data = (await res.json()) as { models?: string[] };
-        if (Array.isArray(data.models)) {
-          for (const m of data.models) {
-            if (m) discovered.add(m);
-          }
-        }
+        models = extractModelNames(await res.json(), baseUrlClean);
       }
     } catch {
-      // fall through to direct fetch if proxy fails
+      // Keep the previous list or the built-in suggestions if discovery fails.
     }
-  }
-
-  if (!profile.useProxy) {
+  } else {
     const rootBase = baseUrlClean.replace(/\/v1(\/systemone)?$/, '');
-    const candidateUrls = [
-      `${rootBase}/v1/models`,
-      `${rootBase}/models`,
-      `${rootBase}/api/tags`,
-    ];
-
-    for (const url of candidateUrls) {
+    for (const url of modelDiscoveryUrls(rootBase)) {
       try {
         const res = await fetch(url, { method: 'GET', headers });
         if (!res.ok) continue;
-        const data = (await res.json()) as Record<string, unknown>;
-        const list = Array.isArray(data?.data)
-          ? data.data
-          : Array.isArray(data?.models)
-            ? data.models
-            : Array.isArray(data?.result)
-              ? data.result
-              : Array.isArray(data)
-                ? data
-                : [];
-
-        for (const item of list) {
-          const name =
-            typeof item === 'string'
-              ? item
-              : typeof item === 'object' && item !== null
-                ? String(
-                    (item as Record<string, unknown>).id ||
-                      (item as Record<string, unknown>).name ||
-                      (item as Record<string, unknown>).model ||
-                      ''
-                  )
-                : '';
-          if (name && /(clef|jev)/i.test(name)) {
-            discovered.add(name);
-          }
-        }
-        if (discovered.size > 0) break;
+        models = extractModelNames(await res.json(), rootBase);
+        if (models.length > 0) break;
       } catch {
         // ignore and try next candidate
       }
     }
   }
 
-  const finalModels = Array.from(discovered);
-  if (finalModels.length > 0) {
-    setCachedModelsForProfile(profile, finalModels);
-  }
-  return finalModels;
+  setCachedModelsForProfile(profile, models);
+  return models;
 }
 
 /**

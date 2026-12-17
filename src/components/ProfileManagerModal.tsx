@@ -35,6 +35,7 @@ import {
   isLocalOllamaPlaceholderModel,
   isLocalOllamaProfile,
   isProfileEndpointAndKeyValid,
+  isTypeSafeProfile,
   normalizeCloudflareModelId,
   pullLocalOllamaModel,
 } from '@/lib/s1-utils';
@@ -119,6 +120,7 @@ export function ProfileManagerModal({
   const isCf = isCloudflareProfile(currentProfile);
   const isLocalOllama = isLocalOllamaProfile(currentProfile);
   const isGemini = isGeminiDecisionsProfile(currentProfile);
+  const isTypeSafe = isTypeSafeProfile(currentProfile);
   const isFoundry = isMicrosoftDecisionProfile(currentProfile);
   const cfAccountId = isCf ? extractCloudflareAccountId(currentProfile) : '';
 
@@ -252,9 +254,10 @@ export function ProfileManagerModal({
 
   if (!isOpen) return null;
 
-  const currentDiscoveredModels =
-    discoveredModelsByProfile[currentProfile.id] ??
-    (!isLocalOllama ? getCachedModelsForProfile(currentProfile) : undefined);
+  const currentDiscoveredModels = isTypeSafe
+    ? getCachedModelsForProfile(currentProfile)
+    : discoveredModelsByProfile[currentProfile.id] ?? getCachedModelsForProfile(currentProfile);
+  const modelsPath = isTypeSafe ? '/v1/models' : '/models';
   const currentLocalOllamaDiag = localOllamaDiagByProfile[currentProfile.id];
 
   const isEndpointAndKeyValid = isProfileEndpointAndKeyValid(
@@ -666,7 +669,7 @@ export function ProfileManagerModal({
                     onClick={() => void loadModels(currentProfile, true)}
                     disabled={loadingModelsId === currentProfile.id}
                     className="inline-flex items-center gap-1 text-xs font-medium text-amber-300/90 transition hover:text-amber-200 disabled:opacity-50"
-                    title="從 /models 端點重新載入並篩選 clef / jev 相關模型"
+                    title={isTypeSafe ? '從 /v1/models 重新載入模型清單' : '從 /models 端點重新載入並篩選 clef / jev 相關模型'}
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${
@@ -677,10 +680,10 @@ export function ProfileManagerModal({
                     />
                     <span>
                       {loadingModelsId === currentProfile.id
-                        ? '正在查詢 /models...'
+                        ? `正在查詢 ${modelsPath}...`
                         : currentDiscoveredModels?.length
-                          ? `已從 /models 篩選 (${currentDiscoveredModels.length})`
-                          : '從 /models 取得模型'}
+                          ? `已從 ${modelsPath} 取得 ${currentDiscoveredModels.length} 個模型`
+                          : `從 ${modelsPath} 取得模型`}
                     </span>
                   </button>
                 )}

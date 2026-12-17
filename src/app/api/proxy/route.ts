@@ -1,3 +1,4 @@
+import { extractModelNames, modelDiscoveryUrls } from '../../../lib/model-discovery';
 import {
   FOUNDRY_API_KEY_HEADER,
   resolveFoundryDecisionEndpoint,
@@ -6,34 +7,6 @@ import {
 import { NextRequest, NextResponse } from 'next/server';
 
 const TYPESAFE_IMAGES_HEADER = 'TypeSafe-Danger-Zone-Images';
-
-function extractClefAndJevModels(payload: unknown): string[] {
-  if (!payload || typeof payload !== 'object') return [];
-  const obj = payload as Record<string, unknown>;
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray(obj.data)
-      ? obj.data
-      : Array.isArray(obj.models)
-        ? obj.models
-        : Array.isArray(obj.result)
-          ? obj.result
-          : [];
-
-  const matched: string[] = [];
-  for (const item of list) {
-    if (typeof item === 'string') {
-      if (/(clef|jev)/i.test(item)) matched.push(item.trim());
-    } else if (item && typeof item === 'object') {
-      const rec = item as Record<string, unknown>;
-      const rawId = String(rec.id ?? rec.name ?? rec.model ?? '').trim();
-      if (rawId && /(clef|jev)/i.test(rawId)) {
-        matched.push(rawId);
-      }
-    }
-  }
-  return Array.from(new Set(matched));
-}
 
 // Keep these Gemini helpers identical to functions/api/proxy.ts
 const GEMINI_API_HOST = 'generativelanguage.googleapis.com';
@@ -77,7 +50,7 @@ export async function POST(req: NextRequest) {
 
     const cleanedBase = targetBaseUrl.trim().replace(/\/+$/, '');
 
-    // Action: Discover /models (and filter clef / jev models)
+    // Action: Discover models from the target provider.
     if (proxyAction === 'models') {
       const rootBase = cleanedBase
         .replace(/\/v1\/systemone$/i, '')
@@ -91,14 +64,8 @@ export async function POST(req: NextRequest) {
         forwardHeaders['Authorization'] = authHeader;
       }
 
-      const candidateUrls = [
-        `${rootBase}/v1/models`,
-        `${rootBase}/models`,
-        `${rootBase}/api/tags`,
-      ];
-
-      const discovered = new Set<string>();
-      for (const urlStr of candidateUrls) {
+      let models: string[] = [];
+      for (const urlStr of modelDiscoveryUrls(rootBase)) {
         try {
           const parsed = new URL(urlStr);
           if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -109,19 +76,14 @@ export async function POST(req: NextRequest) {
             headers: forwardHeaders,
           });
           if (!res.ok) continue;
-          const json = await res.json();
-          for (const m of extractClefAndJevModels(json)) {
-            discovered.add(m);
-          }
-          if (discovered.size > 0) break;
+          models = extractModelNames(await res.json(), rootBase);
+          if (models.length > 0) break;
         } catch {
           // Try next candidate
         }
       }
 
-      return NextResponse.json({
-        models: Array.from(discovered),
-      });
+      return NextResponse.json({ models });
     }
 
     // Action: Pull model via Ollama HTTP REST API (POST /api/pull)

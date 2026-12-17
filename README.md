@@ -16,7 +16,7 @@
   - **Cloudflare Workers AI (`@cf/cloudflare/clef`)**：自動依據 `CLOUDFLARE_ACCOUNT_ID` 與所選模型（`@cf/cloudflare/clef`、`@cf/cloudflare/clef-omni`、`@cf/cloudflare/clef-flash`）組合 v4 REST 端點網址
   - **Ollama Cloud (`clef:27b`)**：`https://ollama.com`（預設模型 `clef:27b`，支援從 `/models` 動態探索與本機快取）
   - **Local Ollama (`clef`)**：`http://localhost:11434`（預設採用 Direct Mode 瀏覽器直連、不快取模型清單；內建三態連線診斷：未啟動 / CORS 阻擋 / 尚未下載模型，並提供一鍵透過 HTTP `POST /api/pull` 拉取 `clef` 模型）
-  - **TypeSafe AI (`jev`)**：`https://api.typesafe.ai`（預設模型 `jev-latest`）
+  - **TypeSafe AI** 預設使用 `jev-latest`。選單依 `https://api.typesafe.ai/v1/models` 的回應列出模型。要使用 Jev 1.16，請選擇 `jev-preview`，版本對應請見 [TypeSafe AI 模型說明](docs/providers/typesafe-ai.md#模型)。
   - **Microsoft Decision 1.1 (Foundry)**：填入 Microsoft Foundry 資源端點、部署名稱與 API Key，預設經由 Proxy 呼叫。詳見 [Microsoft Decision 1.1](docs/providers/microsoft-decision.md)。
   - **Gemini Decisions API** 預設使用 `gemini-decision-2`，也可選擇 `gemini-decision-1`。兩者都透過 `x-goog-api-key` 驗證，呼叫 `POST https://generativelanguage.googleapis.com/v1beta/decisions`。
 - **雙發送模式（Direct Mode / Proxy Mode）**：

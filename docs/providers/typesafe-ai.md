@@ -27,13 +27,18 @@ API Key 在 TypeSafe 主控台建立（需要登入）。
 
 ## 模型
 
-| 模型 | 說明 |
-| --- | --- |
-| `jev-1.14.0` | 2026-10-14 起提供；新增 **Box**（圖片邊界框）題型 |
-| `jev-1.13.0` | 前一版 |
-| `jev-latest`、`jev-preview` | 別名，目前都指向 `jev-1.14.0` |
+在「端點與金鑰設定」選擇 TypeSafe AI，填入金鑰後即可從「預設模型名稱」選擇模型。主畫面的「Model」選單使用同一份清單。
 
-- **價格**：每百萬輸入 tokens US$0.042，輸出不計費。
+2026-12-18 實測 `GET /v1/models` 只列出兩個別名。以下版本取自當天以各別名呼叫 `POST /v1/systemone` 的回應，與 [TypeSafe 模型文件](https://docs.typesafe.ai/models)一致。
+
+| 選單名稱 | 回應中的 `model` | 用途 |
+| --- | --- | --- |
+| `jev-latest` | `jev-1.14.0` | 預設的穩定版 |
+| `jev-preview` | `jev-1.16.0` | 試用 [Jev 1.16](https://docs.typesafe.ai/changelog) |
+
+別名對應的版本可能變動。S1 Studio 依 `/v1/models` 回傳的名稱與順序顯示選項，尚未取得清單時提供上述兩個別名。已指定的版本若未列在清單中，畫面會保留文字欄位，避免顯示其他模型。可在設定視窗重新載入清單。
+
+- **標準費率** 為每百萬輸入 tokens US$0.042，輸出不計費。Jev 1.16 到 2026-12-31（UTC）為止的優惠價是每百萬輸入 tokens US$0.021，詳見[官方費率](https://docs.typesafe.ai/models)。
 - **Context**：每次請求 64k、每題 32k；加上 `TypeSafe-Danger-Zone-Long-Context: true` 標頭後兩者都提高到 262k。
 - **問題數**：沒有固定上限，受 context 限制。
 - **速率限制**：以組織為單位，超過時回傳 HTTP 429。

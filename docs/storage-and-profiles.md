@@ -12,7 +12,7 @@ S1 Studio 沒有後端資料庫，所有資料都存在使用者的瀏覽器。�
 | 端點 Profile（含 API Key） | LocalStorage | `s1_studio_profiles_v1` | `EndpointProfile[]` JSON |
 | Gemini 預設模型更新紀錄 | LocalStorage | `s1_studio_gemini_decision_2_migrated` | 避免重新載入時覆寫使用者改選的模型 |
 | 目前使用的 Profile | LocalStorage | `s1_studio_active_profile_id_v1` | Profile id |
-| 模型清單快取 | LocalStorage | `s1_studio_models_cache_v1` | 以 `id::baseUrl::金鑰前 12 字元` 為鍵；Local Ollama 不快取 |
+| 模型清單快取 | LocalStorage | `s1_studio_models_cache_v1` | 以 `id::baseUrl::金鑰前 12 字元` 為鍵。Local Ollama 不快取，TypeSafe AI 只在目前頁面的記憶體保留清單 |
 | 主題 | LocalStorage | `s1_studio_theme_v1` | 淺色或深色 |
 | 執行歷史 | IndexedDB `S1StudioDatabase` | `history`（索引：`++id, timestamp, profileName, model`） | 最多 50 筆，超過時刪除最舊的 |
 | 自訂場景範本 | IndexedDB `S1StudioDatabase` | `customPresets`（索引：`id, name, category, createdAt`） | `S1PresetDefinition` |

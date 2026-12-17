@@ -8,13 +8,15 @@ import {
 
 type Captured = { url: string; init: RequestInit };
 let calls: Captured[] = [];
+let upstreamBody: unknown;
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   calls = [];
+  upstreamBody = { answers: {} };
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init: init ?? {} });
-    return new Response('{"answers":{}}', {
+    return new Response(JSON.stringify(upstreamBody), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -52,6 +54,33 @@ const runtimes = [
 
 for (const rt of runtimes) {
   describe(rt.name, () => {
+    test('TypeSafe discovery follows /v1/models names without adding version IDs', async () => {
+      upstreamBody = { models: [{ name: 'jev-latest' }, { name: 'jev-preview' }] };
+      const req = proxyRequest('https://api.typesafe.ai/v1/systemone');
+      req.headers.set('x-s1-proxy-action', 'models');
+      const result = await rt.call(req);
+      expect(await result.json()).toEqual({ models: ['jev-latest', 'jev-preview'] });
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe('https://api.typesafe.ai/v1/models');
+      expect(calls[0].init.method).toBe('GET');
+      expect(new Headers(calls[0].init.headers).get('Authorization')).toBe('Bearer KEY123');
+    });
+
+    test('an empty TypeSafe list does not trigger other discovery endpoints', async () => {
+      upstreamBody = { models: [] };
+      const req = proxyRequest('https://api.typesafe.ai');
+      req.headers.set('x-s1-proxy-action', 'models');
+      expect(await (await rt.call(req)).json()).toEqual({ models: [] });
+      expect(calls).toHaveLength(1);
+    });
+
+    test('Ollama discovery still filters unrelated model names', async () => {
+      upstreamBody = { data: [{ id: 'clef:27b' }, { id: 'other' }, { id: 'clef:27b' }] };
+      const req = proxyRequest('https://ollama.com');
+      req.headers.set('x-s1-proxy-action', 'models');
+      expect(await (await rt.call(req)).json()).toEqual({ models: ['clef:27b'] });
+    });
+
     test('Gemini target: forwards to /v1beta/decisions with x-goog-api-key only', async () => {
       const res = await rt.call(
         proxyRequest('https://generativelanguage.googleapis.com/v1beta/decisions')

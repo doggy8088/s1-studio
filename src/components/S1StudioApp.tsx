@@ -51,6 +51,7 @@ import {
   isLocalOllamaPlaceholderModel,
   isLocalOllamaProfile,
   isProfileEndpointAndKeyValid,
+  isTypeSafeProfile,
   pullLocalOllamaModel,
   questionsRecordToBuilderItems,
   validateQuestionsBuilder,
@@ -550,13 +551,14 @@ export function S1StudioApp() {
     [activeProfile]
   );
 
+  const isActiveTypeSafe = isTypeSafeProfile(activeProfile);
+  // A manual refresh in the settings dialog also updates the shared TypeSafe list.
+  const sessionModels = isActiveTypeSafe
+    ? getCachedModelsForProfile(activeProfile)
+    : discoveredModelsByProfile[activeProfile.id];
   const activeDiscoveredModels = useMemo(
-    () =>
-      discoveredModelsByProfile[activeProfile.id] ??
-      (!isActiveLocalOllama
-        ? getCachedModelsForProfile(activeProfile)
-        : undefined),
-    [discoveredModelsByProfile, activeProfile, isActiveLocalOllama]
+    () => sessionModels ?? getCachedModelsForProfile(activeProfile),
+    [sessionModels, activeProfile]
   );
 
   const activeLocalOllamaDiag = localOllamaDiagByProfile[activeProfile.id];
@@ -603,9 +605,12 @@ export function S1StudioApp() {
     []
   );
 
+  // Let the dialog fetch the TypeSafe list while the user edits the API key.
+  const typeSafeDiscoveryInModal = isActiveTypeSafe && isProfileModalOpen;
   useEffect(() => {
     const url = activeProfile.baseUrl.trim();
     if (
+      typeSafeDiscoveryInModal ||
       !url ||
       url.startsWith('/api/') ||
       isCloudflareProfile(activeProfile) ||
@@ -646,7 +651,7 @@ export function S1StudioApp() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [activeProfile, isActiveLocalOllama, refreshActiveLocalOllama]);
+  }, [activeProfile, isActiveLocalOllama, refreshActiveLocalOllama, typeSafeDiscoveryInModal]);
 
   const handleInlinePullClef = async () => {
     if (pullingInlineClef) return;
@@ -1161,7 +1166,7 @@ export function S1StudioApp() {
                     } rounded-lg border border-[#282d3a] bg-[#14171f] px-2.5 py-1 font-mono text-sm font-medium text-amber-300 focus:border-amber-500 focus:outline-none`}
                   />
                   <datalist id="s1-models-datalist">
-                    {getDefaultModelsForProfile(activeProfile).map((m) => (
+                    {(isActiveTypeSafe ? activeSelectableModels : getDefaultModelsForProfile(activeProfile)).map((m) => (
                       <option key={m} value={m} />
                     ))}
                   </datalist>

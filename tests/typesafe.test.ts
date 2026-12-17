@@ -4,7 +4,10 @@ import { DEFAULT_PROFILES } from '@/lib/presets';
 import {
   appendSystemOnePath,
   formatEndpointPreviewUrl,
+  getDefaultModelsForProfile,
   getScoreLevelLimitForProfile,
+  getSelectableModelsForProfile,
+  isProfileEndpointAndKeyValid,
   validateQuestionsBuilder,
 } from '@/lib/s1-utils';
 import {
@@ -32,6 +35,31 @@ describe('TypeSafe detection', () => {
     expect(toTypeSafeApiRoot('https://api.typesafe.ai/')).toBe('https://api.typesafe.ai');
     expect(toTypeSafeApiRoot('https://api.typesafe.ai/v1')).toBe('https://api.typesafe.ai');
     expect(toTypeSafeApiRoot('https://api.typesafe.ai/v1/systemone')).toBe('https://api.typesafe.ai');
+  });
+});
+
+describe('TypeSafe model list', () => {
+  const profile = DEFAULT_PROFILES.find((p) => p.id === 'typesafe-ai-jev')!;
+
+  test('offers both aliases before discovery and keeps jev-latest as the default', () => {
+    expect(profile.defaultModel).toBe('jev-latest');
+    expect(getDefaultModelsForProfile(profile)).toEqual(['jev-latest', 'jev-preview']);
+    expect(getSelectableModelsForProfile({ ...profile, id: 'custom' }, []))
+      .toEqual(['jev-latest', 'jev-preview']);
+  });
+
+  test('uses the API order without inserting defaults or a saved version ID', () => {
+    const pinned = { ...profile, defaultModel: 'jev-1.16.0' };
+    expect(getSelectableModelsForProfile(pinned, ['jev-preview', 'jev-latest']))
+      .toEqual(['jev-preview', 'jev-latest']);
+    expect(getSelectableModelsForProfile(profile, ['jev-preview'])).toEqual(['jev-preview']);
+    expect(getSelectableModelsForProfile(profile, ['jev-latest'])).toEqual(['jev-latest']);
+  });
+
+  test('keeps unlisted versions visible as text instead of showing a different selection', () => {
+    const pinned = { ...profile, apiKey: 'k', defaultModel: 'jev-1.16.0' };
+    expect(isProfileEndpointAndKeyValid(pinned, ['jev-latest', 'jev-preview'])).toBe(false);
+    expect(isProfileEndpointAndKeyValid(pinned, ['jev-1.16.0'])).toBe(true);
   });
 });
 

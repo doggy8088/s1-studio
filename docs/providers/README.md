@@ -2,7 +2,7 @@
 
 S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本頁比較各家的端點、驗證、格式與限制；細節請見各提供者文件。
 
-- **資料查證日期**：2026-11-13（依各家官方文件；標示「實測」的項目為實際呼叫結果）
+- **資料查證日期** 為 2026-11-13。Gemini 與 TypeSafe AI 模型清單於 2026-12-18 更新。
 
 | 提供者 | 文件 | 協定 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本�
 | --- | --- | --- |
 | Ollama | `clef`、`clef:27b`、`clef:cloud`、`clef-flash` 等 | Local：即時查詢 `/api/tags`、`/v1/models`（不快取）；Cloud：查詢後快取 |
 | Cloudflare | `@cf/cloudflare/clef`、`clef-omni`、`clef-flash` | 固定清單 |
-| TypeSafe AI | `jev-latest`、`jev-preview`、`jev-1.14.0`、`jev-1.13.0` | 查詢 `/v1/models` 等端點後快取 |
+| TypeSafe AI | `jev-latest`（預設）、`jev-preview` | 依 `/v1/models` 回傳的名稱與順序顯示，只在目前頁面快取。詳見[別名與版本對應](typesafe-ai.md#模型) |
 | Gemini | `gemini-decision-2`（預設）、`gemini-decision-1` | 固定清單 |
 | Microsoft Foundry | `Microsoft-Decision-1.1` | 預填部署名稱 `Decision-1.1`，可依 Foundry 設定修改 |
 | 內建模擬器 | `clef-simulator-1.0`（標籤） | 固定清單 |
@@ -75,7 +75,7 @@ S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本�
 | Local Ollama | 免費（使用本機資源） |
 | Ollama Cloud | 需要付費方案或點數 |
 | Cloudflare `clef`／`clef-omni`／`clef-flash` | US$0.24／0.15／0.038 每百萬 tokens；每日 10,000 Neurons 免費 |
-| TypeSafe AI | US$0.042 每百萬 tokens |
+| TypeSafe AI | 標準費率為每百萬輸入 tokens US$0.042，Jev 1.16 的優惠期間與費率見[官方模型頁](https://docs.typesafe.ai/models) |
 | Gemini `gemini-decision-2`、`gemini-decision-1` | 付費層 US$0.10 每百萬 tokens；免費層免費（資料會用於改善 Google 產品） |
 
 價格可能隨時調整，請以各家官方價格頁為準。

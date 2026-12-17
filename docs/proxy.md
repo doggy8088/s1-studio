@@ -51,7 +51,9 @@
 
 ## 動作：`models`
 
-依序嘗試 `{root}/v1/models`、`{root}/models`、`{root}/api/tags`，只保留名稱含 `clef` 或 `jev` 的模型，回傳 `{ "models": [...] }`。`{root}` 是去掉 `/v1/systemone` 或 `/v1` 的根網址。
+TypeSafe AI 只查詢 `{root}/v1/models`，按回傳順序取出 `models[].name` 並移除重複項目。其他使用模型探索的端點依序嘗試 `{root}/v1/models`、`{root}/models`、`{root}/api/tags`，只保留名稱含 `clef` 或 `jev` 的模型。
+
+直連與兩種代理共用 [模型清單解析規則](../src/lib/model-discovery.ts)。`{root}` 是去掉 `/v1/systemone` 或 `/v1` 的根網址。代理回傳 `{ "models": [...] }`。
 
 Gemini 與 Cloudflare 使用固定模型清單，Microsoft Foundry 使用手動輸入的部署名稱。
 
