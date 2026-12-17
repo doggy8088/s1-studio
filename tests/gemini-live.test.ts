@@ -19,10 +19,9 @@ describe.skipIf(!apiKey)('Gemini Decisions API (live)', () => {
   };
 
   test(
-    'noul + choice + score with S1-shaped payload',
+    'default Decision 2 handles noul + choice + score with S1-shaped payload',
     async () => {
       const run = await executeSystemOneRequest(profile, {
-        model: 'gemini-decision-1',
         state: 'The blue mug I ordered on Monday arrived cracked on Wednesday.',
         questions: {
           is_damaged: {
@@ -44,6 +43,7 @@ describe.skipIf(!apiKey)('Gemini Decisions API (live)', () => {
       });
       expect(run.error).toBeUndefined();
       expect(run.status).toBe(200);
+      expect(run.model).toBe('gemini-decision-2');
       expect(run.response?.nouls?.is_damaged.noul).toBeGreaterThan(0.5);
       expect(['billing', 'shipping', 'product']).toContain(
         run.response?.choices?.topic.choice ?? ''
@@ -58,9 +58,10 @@ describe.skipIf(!apiKey)('Gemini Decisions API (live)', () => {
   );
 
   test(
-    'multimodal input (JSON state + image)',
+    'explicit Decision 1 handles multimodal input (JSON state + image)',
     async () => {
       const run = await executeSystemOneRequest(profile, {
+        model: 'gemini-decision-1',
         state: { ticket: 'Customer attached a photo' },
         images: [PNG_1PX],
         questions: {

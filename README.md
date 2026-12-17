@@ -1,6 +1,6 @@
 # S1 Studio (`s1-studio`)
 
-**S1 Studio** 是一個開源、不綁定單一廠商（Vendor-neutral）的 Web UI 結構化決策與評估工作台，專為相容於 `/v1/systemone` 協定的結構化決策模型（如 **Cloudflare Workers AI `@cf/cloudflare/clef`**、**Ollama Cloud `clef:27b`**、**Local Ollama `clef`**、**TypeSafe AI `jev-latest`** 及自建端點）打造，並支援 **Google Gemini Decisions API `gemini-decision-1`**。
+**S1 Studio** 是一個開源、不綁定單一廠商（Vendor-neutral）的 Web UI 結構化決策與評估工作台，專為相容於 `/v1/systemone` 協定的結構化決策模型（如 **Cloudflare Workers AI `@cf/cloudflare/clef`**、**Ollama Cloud `clef:27b`**、**Local Ollama `clef`**、**TypeSafe AI `jev-latest`** 及自建端點）打造，並支援 **Google Gemini Decisions API** 的 `gemini-decision-2` 與 `gemini-decision-1`。
 
 - 🌐 **線上使用 (Live Workbench)**：[https://s1-studio.miniasp.com/](https://s1-studio.miniasp.com/)
 - 📦 **GitHub Repository**：[https://github.com/doggy8088/s1-studio](https://github.com/doggy8088/s1-studio)
@@ -18,7 +18,7 @@
   - **Local Ollama (`clef`)**：`http://localhost:11434`（預設採用 Direct Mode 瀏覽器直連、不快取模型清單；內建三態連線診斷：未啟動 / CORS 阻擋 / 尚未下載模型，並提供一鍵透過 HTTP `POST /api/pull` 拉取 `clef` 模型）
   - **TypeSafe AI (`jev`)**：`https://api.typesafe.ai`（預設模型 `jev-latest`）
   - **Microsoft Decision 1.1 (Foundry)**：填入 Microsoft Foundry 資源端點、部署名稱與 API Key，預設經由 Proxy 呼叫。詳見 [Microsoft Decision 1.1](docs/providers/microsoft-decision.md)。
-  - **Gemini Decisions API (`gemini-decision-1`)**：`https://generativelanguage.googleapis.com`（自動呼叫 `POST /v1beta/decisions`，以 `x-goog-api-key` 驗證；詳見下方「Gemini Decisions API 支援」）
+  - **Gemini Decisions API** 預設使用 `gemini-decision-2`，也可選擇 `gemini-decision-1`。兩者都透過 `x-goog-api-key` 驗證，呼叫 `POST https://generativelanguage.googleapis.com/v1beta/decisions`。
 - **雙發送模式（Direct Mode / Proxy Mode）**：
   - **Direct Mode**：由瀏覽器直接發送 `fetch` 請求（適合測試本機已設定 `OLLAMA_ORIGINS` 的 Local Ollama）。
   - **Proxy Mode**：透過內建無狀態 `/api/proxy`（本機為 Next.js API Route，部署至 Cloudflare Pages 時自動轉換為 Cloudflare Edge Worker `functions/api/proxy.ts`）轉發請求，解決雲端 API CORS 阻擋問題，且不留存任何 Payload 與金鑰。
@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | `profile` | 匯入 Profile 時必填 | Profile 名稱。以名稱比對（先比對完全相同，再忽略大小寫與前後空白）。只傳 `profile` 時，若名稱存在會直接切換。 |
 | `baseUrl` | 新增 Profile 時必填 | 端點根網址，例如 `https://api.example.com`；僅接受 `http(s)` 或站內 `/api/...` 路徑。不可包含帳號密碼、查詢字串或 `#` 片段。 |
-| `model` | 否 | 預設模型，例如 `clef`、`clef:27b`、`jev-latest`。未指定時新 Profile 會依端點推斷（Ollama Cloud `clef:27b`、TypeSafe AI `jev-latest`、內建模擬器 `clef-simulator-1.0`、Gemini `gemini-decision-1`、Cloudflare 使用其預設模型，其餘 `clef`），既有 Profile 保留原值。 |
+| `model` | 否 | 預設模型，例如 `clef`、`clef:27b`、`jev-latest`。未指定時新 Profile 會依端點推斷（Ollama Cloud `clef:27b`、TypeSafe AI `jev-latest`、內建模擬器 `clef-simulator-1.0`、Gemini `gemini-decision-2`、Cloudflare 使用其預設模型，其餘 `clef`），既有 Profile 保留原值。 |
 | `proxy` | 否 | `1`/`0`、`true`/`false`、`on`/`off`、`yes`/`no`。未指定時，`localhost`、私有 IP 與 `/api/...` 預設 Direct Mode，其餘預設 Proxy Mode。 |
 | `accountId` | 否 | Cloudflare Workers AI 的 Account ID。未指定時會嘗試從 `baseUrl` 解析。 |
 | `preset` | 否 | 內建或自訂場景範本的完整名稱或 ID。載入後可直接按「執行評估」。 |
@@ -117,7 +117,7 @@ S1 Studio 可直接呼叫 Google AI Studio 的 [Gemini Decisions API](https://ai
 
 1. 到 [Google AI Studio](https://aistudio.google.com/apikey) 建立 API Key。
 2. 開啟「端點與金鑰設定」，選擇內建的 **Gemini Decisions API** Profile，填入 API Key（只會存在本機瀏覽器 LocalStorage）。
-3. 模型固定為 `gemini-decision-1`。預設使用 Direct Mode，由瀏覽器直接連線（Gemini API 允許跨域請求）；也可以切換為 Proxy Mode。
+3. 在「預設模型名稱」選擇 `gemini-decision-2` 或 `gemini-decision-1`。新設定預設使用 `gemini-decision-2`，已設定金鑰的舊設定檔保留原有模型。內建設定檔預設使用 Direct Mode，也可切換為 Proxy Mode。
 
 **格式轉換對照**：
 

@@ -8,7 +8,7 @@
 ## Gemini Decisions API（Google）
 
 - [Decisions API](https://aistudio.google.com/docs/decisions-api)：端點、請求與回應 schema、限制、錯誤
-- [Gemini Decision 模型頁](https://aistudio.google.com/docs/models/gemini-decision-1)
+- [Gemini Decision 2](https://aistudio.google.com/docs/models/gemini-decision-2) 與 [Gemini Decision 1](https://aistudio.google.com/docs/models/gemini-decision-1)
 - [Using Gemini API keys](https://aistudio.google.com/docs/api-key)
 - [API Key 管理頁](https://aistudio.google.com/apikey)（需登入）
 - [Files API 指南](https://aistudio.google.com/docs/files)

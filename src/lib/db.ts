@@ -5,6 +5,11 @@ import {
   S1PresetDefinition,
 } from '@/types/systemone';
 import {
+  GEMINI_API_BASE_URL,
+  GEMINI_DECISIONS_MODEL,
+  GEMINI_DECISIONS_PROFILE_ID,
+} from './gemini-decisions';
+import {
   FOUNDRY_BASE_URL_TEMPLATE,
   FOUNDRY_DEFAULT_DEPLOYMENT_NAME,
   MICROSOFT_DECISION_PROFILE_ID,
@@ -31,24 +36,19 @@ export const db = new S1StudioDatabase();
 
 const PROFILES_STORAGE_KEY = 's1_studio_profiles_v1';
 const ACTIVE_PROFILE_ID_KEY = 's1_studio_active_profile_id_v1';
+const GEMINI_DEFAULT_MIGRATED_KEY = 's1_studio_gemini_decision_2_migrated';
 
 export function loadProfilesFromLocalStorage(): EndpointProfile[] {
   if (typeof window === 'undefined') return DEFAULT_PROFILES;
   try {
     const raw = window.localStorage.getItem(PROFILES_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(
-        PROFILES_STORAGE_KEY,
-        JSON.stringify(DEFAULT_PROFILES)
-      );
-      return DEFAULT_PROFILES;
-    }
-    const parsed = JSON.parse(raw) as EndpointProfile[];
+    const parsed: EndpointProfile[] = raw ? JSON.parse(raw) : DEFAULT_PROFILES;
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return DEFAULT_PROFILES;
     }
 
-    let changed = false;
+    let changed = !raw;
+    const migrateGeminiDefault = !window.localStorage.getItem(GEMINI_DEFAULT_MIGRATED_KEY);
     const legacyNameMap: Record<string, string> = {
       'Local Ollama (clef)': 'Local Ollama',
       'Ollama Cloud (clef:cloud)': 'Ollama Cloud',
@@ -90,6 +90,19 @@ export function loadProfilesFromLocalStorage(): EndpointProfile[] {
           changed = true;
           updated = { ...updated, defaultModel: nextModel };
         }
+      }
+
+      // The app saves even unused built-ins. Never undo a later switch back to Decision 1.
+      if (
+        migrateGeminiDefault &&
+        updated.id === GEMINI_DECISIONS_PROFILE_ID &&
+        updated.baseUrl === GEMINI_API_BASE_URL &&
+        !updated.apiKey &&
+        !updated.useProxy &&
+        updated.defaultModel === 'gemini-decision-1'
+      ) {
+        changed = true;
+        updated = { ...updated, defaultModel: GEMINI_DECISIONS_MODEL };
       }
 
       const foundryResourceUrl = resolveFoundryResourceUrl(updated.baseUrl);
@@ -178,6 +191,9 @@ export function loadProfilesFromLocalStorage(): EndpointProfile[] {
         PROFILES_STORAGE_KEY,
         JSON.stringify(normalized)
       );
+    }
+    if (migrateGeminiDefault) {
+      window.localStorage.setItem(GEMINI_DEFAULT_MIGRATED_KEY, '1');
     }
 
     return normalized;

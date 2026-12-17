@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { S1RequestPayload } from '@/types/systemone';
+import { loadProfilesFromLocalStorage, saveProfilesToLocalStorage } from '@/lib/db';
 import {
   GEMINI_DECISIONS_ENDPOINT,
   buildGeminiDecisionsEndpoint,
@@ -11,13 +12,15 @@ import {
   validateGeminiDecisionsPayload,
 } from '@/lib/gemini-decisions';
 import {
+  fetchModelsForProfile,
   formatEndpointPreviewUrl,
   getDefaultModelsForProfile,
   getSelectableModelsForProfile,
   isProfileEndpointAndKeyValid,
   normalizeS1ResponsePayload,
 } from '@/lib/s1-utils';
-import { DEFAULT_PROFILES } from '@/lib/presets';
+import { BASE_URL_TEMPLATES, DEFAULT_PROFILES } from '@/lib/presets';
+import { planProfileUrlImport } from '@/lib/profile-link';
 
 const PNG_B64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -78,7 +81,9 @@ describe('Gemini profile detection & endpoint', () => {
   test('built-in Gemini profile exists, is direct mode, and sits before the simulator', () => {
     expect(geminiProfile).toBeDefined();
     expect(geminiProfile.useProxy).toBe(false);
-    expect(geminiProfile.defaultModel).toBe('gemini-decision-1');
+    expect(geminiProfile.defaultModel).toBe('gemini-decision-2');
+    expect(BASE_URL_TEMPLATES.find((t) => t.url === geminiProfile.baseUrl)?.defaultModel)
+      .toBe('gemini-decision-2');
     const ids = DEFAULT_PROFILES.map((p) => p.id);
     expect(ids.indexOf('gemini-decisions-api')).toBe(
       ids.indexOf('s1-builtin-simulator') - 1
@@ -116,13 +121,58 @@ describe('Gemini profile detection & endpoint', () => {
     }
   });
 
-  test('models are fixed to gemini-decision-1 and require an API key', () => {
-    expect(getDefaultModelsForProfile(geminiProfile)).toEqual(['gemini-decision-1']);
-    expect(getSelectableModelsForProfile(geminiProfile)).toEqual(['gemini-decision-1']);
+  test('lists Decision 2 first and keeps Decision 1 available without discovery', async () => {
+    const models = ['gemini-decision-2', 'gemini-decision-1'];
+    expect(getDefaultModelsForProfile(geminiProfile)).toEqual(models);
+    expect(getSelectableModelsForProfile(geminiProfile, ['gemini-decision-1'])).toEqual(models);
+    expect(await fetchModelsForProfile(geminiProfile)).toEqual(models);
     expect(isProfileEndpointAndKeyValid(geminiProfile)).toBe(false);
     expect(isProfileEndpointAndKeyValid({ ...geminiProfile, apiKey: 'k' })).toBe(true);
+  });
+
+  test('new Gemini deep links use Decision 2 unless a model is specified', () => {
+    const spec = { name: 'Gemini', baseUrl: geminiProfile.baseUrl };
+    expect(planProfileUrlImport([], spec, 'new')).toMatchObject({
+      kind: 'create', profile: { defaultModel: 'gemini-decision-2' },
+    });
+    expect(planProfileUrlImport([], { ...spec, model: 'gemini-decision-1' }, 'new')).toMatchObject({
+      kind: 'create', profile: { defaultModel: 'gemini-decision-1' },
+    });
+  });
+
+  test('only upgrades an unused built-in once and respects later Decision 1 selections', () => {
+    const store = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    };
+    const old = { ...geminiProfile, defaultModel: 'gemini-decision-1' };
+    const custom = { ...old, id: 'custom' };
+    const configured = { ...old, apiKey: 'test-key' };
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage } });
+    try {
+      saveProfilesToLocalStorage([old, custom]);
+      const upgraded = loadProfilesFromLocalStorage();
+      expect(upgraded[0]).toEqual(geminiProfile);
+      expect(upgraded[1]).toEqual(custom);
+      saveProfilesToLocalStorage([old]);
+      expect(loadProfilesFromLocalStorage()[0]).toEqual(old);
+
+      store.clear();
+      saveProfilesToLocalStorage([configured]);
+      expect(loadProfilesFromLocalStorage()[0]).toEqual(configured);
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'window', previous);
+      else Reflect.deleteProperty(globalThis, 'window');
+    }
+  });
+
+  test('normalizes model IDs and falls back to Decision 2', () => {
+    expect(normalizeGeminiDecisionsModel('models/gemini-decision-2')).toBe('gemini-decision-2');
     expect(normalizeGeminiDecisionsModel('models/gemini-decision-1')).toBe('gemini-decision-1');
-    expect(normalizeGeminiDecisionsModel('clef')).toBe('gemini-decision-1');
+    expect(normalizeGeminiDecisionsModel('clef')).toBe('gemini-decision-2');
+    expect(normalizeGeminiDecisionsModel()).toBe('gemini-decision-2');
   });
 });
 

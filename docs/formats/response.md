@@ -77,13 +77,13 @@ Cloudflare 會把結果包在 `result` 中：
 
 （以上為 2026-11-12 實際呼叫 `gemini-decision-1` 取得的回應，數值已四捨五入。）
 
-S1 Studio 會補上 `model: "gemini-decision-1"`，並將 `total_input_tokens` 對應到 `input_tokens`、`total_output_tokens` 對應到 `output_tokens`，原始欄位保留。
+回應若缺少 `model`，S1 Studio 會補上請求使用的模型識別碼。用量欄位會將 `total_input_tokens` 對應到 `input_tokens`、`total_output_tokens` 對應到 `output_tokens`，原始欄位保留。
 
 ## 各題型欄位比較
 
 | 題型 | 欄位 | SystemOne（Ollama 等） | Gemini |
 | --- | --- | --- | --- |
-| noul | `noul` | 「是」的機率，0 到 1 | 「是」的機率，範圍 0.01 到 0.99 |
+| noul | `noul` | 「是」的機率，0 到 1 | Decision 2 為 0 到 1，Decision 1 為 0.01 到 0.99 |
 | noul | `confidence` | 無（Ollama 文件明確說明只回傳 `noul`） | `max(noul, 1 - noul)`；S1 Studio 目前不顯示 |
 | choice | `choice` | 機率最高的選項鍵 | 相同 |
 | choice | `probabilities` | 選項鍵 → 機率 | 相同，總和為 1 |
@@ -91,11 +91,11 @@ S1 Studio 會補上 `model: "gemini-decision-1"`，並將 `total_input_tokens` �
 | score | `score` | 見下方刻度說明 | 依機率加權的等級索引 |
 | score | `probabilities` | 陣列或以索引為鍵的物件 | 以索引字串為鍵的物件 |
 | score | `legend` | 索引 → 等級描述 | 相同（鍵的順序不一定由小到大） |
-| score | `confidence` | Ollama：同 choice 的熵公式 | 最高等級的機率 |
+| score | `confidence` | Ollama：同 choice 的熵公式 | Decision 2 依各等級的機率分布集中程度計算，Decision 1 取各等級機率的最大值 |
 
 `probabilities` 無論是陣列 `[0.45, 0.35, 0.20]` 或物件 `{"0": 0.45, …}`，都由 `normalizeScoreProbabilities()` 轉成陣列。
 
-Gemini 的 noul 機率範圍是 0.01 到 0.99，所以門檻值設在 0.99 以上永遠不會通過。
+切換 Gemini 模型後，請用相同的題組和已標註的資料重新檢查判定門檻，詳見 [Google 的模型校準與遷移指南](https://aistudio.google.com/docs/decisions-api#calibration-migration)。
 
 ## score 的刻度
 
@@ -164,4 +164,4 @@ Gemini 的安全性封鎖會回傳 HTTP 400，`code` 可能是 `safety`、`prohi
 - [Cloudflare Workers AI REST API 入門](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)（`result` 外層）
 - [TypeSafe AI：Score](https://docs.typesafe.ai/primitives/score)
 - [Gemini Decisions API](https://aistudio.google.com/docs/decisions-api)（Response Schema、Errors）
-- [Gemini Decision 模型頁](https://aistudio.google.com/docs/models/gemini-decision-1)
+- [Gemini Decision 2](https://aistudio.google.com/docs/models/gemini-decision-2) 與 [Gemini Decision 1](https://aistudio.google.com/docs/models/gemini-decision-1)

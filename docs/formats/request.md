@@ -13,7 +13,7 @@ S1 Studio 內部一律使用 SystemOne 格式（`S1RequestPayload`）。本文�
 | --- | --- | --- | --- |
 | 方法與路徑 | `POST {baseUrl}/v1/systemone` | `POST https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/{model}` | `POST https://generativelanguage.googleapis.com/v1beta/decisions` |
 | 驗證 | `Authorization: Bearer <key>`（本機可省略） | `Authorization: Bearer <CLOUDFLARE_API_TOKEN>` | `x-goog-api-key: <GEMINI_API_KEY>` |
-| 模型欄位 | `model`（例如 `clef:27b`、`jev-latest`） | 路徑中的 `@cf/cloudflare/clef`；本文 `model` 為縮寫 `clef` | `model`，必須是 `gemini-decision-1` |
+| 模型欄位 | `model`（例如 `clef:27b`、`jev-latest`） | 路徑中的 `@cf/cloudflare/clef`；本文 `model` 為縮寫 `clef` | `model`，預設為 `gemini-decision-2`，也可指定 `gemini-decision-1` |
 | 情境內容 | `state`：字串、物件或陣列 | `state` | `input`：字串，或內容區塊陣列 |
 | 圖片 | `images`：原始 base64 字串陣列 | `images`：data URI 陣列 | `input` 陣列中的 `{"type": "image", "data", "mime_type"}` 區塊 |
 | 問題 | `questions`：鍵值對 | `questions` | `questions` |
@@ -140,7 +140,7 @@ S1 Studio 編輯器檢查共通的規則（問題數 64、至少 2 個選項或�
 
 ```json
 {
-  "model": "gemini-decision-1",
+  "model": "gemini-decision-2",
   "state": { "ticket": "Charged twice for October invoice" },
   "images": ["iVBORw0KGgoAAAANSUhEUgAA…"],
   "questions": {
@@ -163,7 +163,7 @@ S1 Studio 編輯器檢查共通的規則（問題數 64、至少 2 個選項或�
 
 ```json
 {
-  "model": "gemini-decision-1",
+  "model": "gemini-decision-2",
   "input": [
     { "type": "text", "text": "{\n  \"ticket\": \"Charged twice for October invoice\"\n}\n" },
     { "type": "image", "data": "iVBORw0KGgoAAAANSUhEUgAA…", "mime_type": "image/png" }

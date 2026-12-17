@@ -7,7 +7,7 @@
  *
  *   POST https://generativelanguage.googleapis.com/v1beta/decisions
  *   x-goog-api-key: $GEMINI_API_KEY
- *   { "model": "gemini-decision-1", "input": ..., "questions": { ... } }
+ *   { "model": "gemini-decision-2", "input": ..., "questions": { ... } }
  *
  * Docs: https://aistudio.google.com/docs/decisions-api
  */
@@ -21,8 +21,8 @@ export const GEMINI_DECISIONS_PROFILE_ID = 'gemini-decisions-api';
 export const GEMINI_API_HOST = 'generativelanguage.googleapis.com';
 export const GEMINI_API_BASE_URL = `https://${GEMINI_API_HOST}`;
 export const GEMINI_DECISIONS_ENDPOINT = `${GEMINI_API_BASE_URL}/v1beta/decisions`;
-export const GEMINI_DECISIONS_MODEL = 'gemini-decision-1';
-export const GEMINI_DECISIONS_MODELS = [GEMINI_DECISIONS_MODEL] as const;
+export const GEMINI_DECISIONS_MODELS = ['gemini-decision-2', 'gemini-decision-1'] as const;
+export const GEMINI_DECISIONS_MODEL = GEMINI_DECISIONS_MODELS[0];
 export const GEMINI_API_KEY_ENV_VAR = 'GEMINI_API_KEY';
 
 /** Gemini question keys: `[A-Za-z0-9_-]+`, 1–64 characters (stricter than SystemOne). */
@@ -86,7 +86,7 @@ export function buildGeminiDecisionsEndpoint(baseUrl?: string): string {
   return GEMINI_DECISIONS_ENDPOINT;
 }
 
-/** Only `gemini-decision-1` is accepted by the API; anything else falls back to it. */
+/** Strip the optional models/ prefix and fall back for non-Decision model IDs. */
 export function normalizeGeminiDecisionsModel(model?: string): string {
   const m = (model || '').trim().replace(/^models\//, '');
   return m.startsWith('gemini-decision') ? m : GEMINI_DECISIONS_MODEL;

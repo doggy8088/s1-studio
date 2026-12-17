@@ -75,10 +75,10 @@ describe('executeSystemOneRequest → Gemini Decisions', () => {
     expect(run.response?.usage?.input_tokens).toBe(10);
   });
 
-  test('proxy mode goes through /api/proxy with Bearer + target header', async () => {
-    await executeSystemOneRequest(
+  test('proxy mode defaults to Decision 2 with Bearer + target header', async () => {
+    const run = await executeSystemOneRequest(
       profile('gemini-decisions-api', { apiKey: 'AIzaTEST', useProxy: true }),
-      payload
+      { state: payload.state, questions: payload.questions }
     );
     expect(calls[0].url).toBe('/api/proxy');
     expect(headersOf(calls[0])['x-s1-target-url']).toBe(
@@ -86,6 +86,8 @@ describe('executeSystemOneRequest → Gemini Decisions', () => {
     );
     expect(headersOf(calls[0]).Authorization).toBe('Bearer AIzaTEST');
     expect(bodyOf(calls[0]).input).toBe('hello');
+    expect(bodyOf(calls[0]).model).toBe('gemini-decision-2');
+    expect(run.response?.model).toBe('gemini-decision-2');
   });
 
   test('missing key fails locally without a network call', async () => {
@@ -370,6 +372,9 @@ describe('code exporter', () => {
     const curl = generateCurlSnippet(gem, payload, opts);
     expect(curl).toContain('https://generativelanguage.googleapis.com/v1beta/decisions');
     expect(curl).toContain('-H "x-goog-api-key: $GEMINI_API_KEY"');
+    expect(curl).toContain('"model": "gemini-decision-1"');
+    expect(generateCurlSnippet(gem, { ...payload, model: undefined }, opts))
+      .toContain('"model": "gemini-decision-2"');
     expect(curl).toContain('"input": "hello"');
     expect(curl).not.toContain('Authorization');
     expect(curl).not.toContain('"state"');

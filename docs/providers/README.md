@@ -32,7 +32,7 @@ S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本�
 | Ollama | `clef`、`clef:27b`、`clef:cloud`、`clef-flash` 等 | Local：即時查詢 `/api/tags`、`/v1/models`（不快取）；Cloud：查詢後快取 |
 | Cloudflare | `@cf/cloudflare/clef`、`clef-omni`、`clef-flash` | 固定清單 |
 | TypeSafe AI | `jev-latest`、`jev-preview`、`jev-1.14.0`、`jev-1.13.0` | 查詢 `/v1/models` 等端點後快取 |
-| Gemini | `gemini-decision-1` | 固定清單 |
+| Gemini | `gemini-decision-2`（預設）、`gemini-decision-1` | 固定清單 |
 | Microsoft Foundry | `Microsoft-Decision-1.1` | 預填部署名稱 `Decision-1.1`，可依 Foundry 設定修改 |
 | 內建模擬器 | `clef-simulator-1.0`（標籤） | 固定清單 |
 
@@ -41,7 +41,7 @@ S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本�
 | 項目 | Ollama | Cloudflare | TypeSafe AI | Gemini |
 | --- | --- | --- | --- | --- |
 | 情境欄位 | `state` | `state` | `state` | `input` |
-| 本文 `model` | 必填 | 必填（縮寫 `clef`） | 必填 | 必填，固定 `gemini-decision-1` |
+| 本文 `model` | 必填 | 必填（縮寫 `clef`） | 必填 | 必填，使用所選模型的識別碼 |
 | 圖片 | `images` 原始 base64 | `images` data URL | `assets` 物件加特殊標頭 | `input` 內容區塊 |
 | 其他媒體 | 不支援 | clef-omni：音訊、影片 | 不支援 | 音訊、影片、PDF |
 | noul `criteria` | `true`／`false` | `true`／`false` | `true`／`false` | `true_description`／`false_description` |
@@ -61,8 +61,8 @@ S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本�
 | 外層 | 無 | `{result, success, errors, messages}` | 無 | 無 |
 | 頂層 `model` | 有 | 有（在 `result` 中） | 有 | 無 |
 | noul `confidence` | 無 | 無 | — | 有，`max(noul, 1 - noul)` |
-| noul 範圍 | 0 到 1 | 0 到 1 | 0 到 1 | 0.01 到 0.99 |
-| `confidence` 計算 | `1 - H(p) / ln(N)` | — | — | 最高選項機率 |
+| noul 範圍 | 0 到 1 | 0 到 1 | 0 到 1 | Decision 2 為 0 到 1，Decision 1 為 0.01 到 0.99 |
+| `confidence` 計算 | `1 - H(p) / ln(N)` | — | — | choice 取最高選項機率，score 依[模型版本](../formats/response.md#各題型欄位比較)而異 |
 | score | 加權等級索引 | 加權等級索引 | 加權等級索引 | 加權等級索引 |
 | usage | `input_tokens`、`output_tokens` | 同左 | 同左 | `total_input_tokens`、`total_output_tokens`、`total_tokens`、`input_tokens_by_modality` |
 
@@ -76,7 +76,7 @@ S1 Studio 支援六種決策 API 提供者，外加一個內建模擬器。本�
 | Ollama Cloud | 需要付費方案或點數 |
 | Cloudflare `clef`／`clef-omni`／`clef-flash` | US$0.24／0.15／0.038 每百萬 tokens；每日 10,000 Neurons 免費 |
 | TypeSafe AI | US$0.042 每百萬 tokens |
-| Gemini `gemini-decision-1` | 付費層 US$0.10 每百萬 tokens；免費層免費（資料會用於改善 Google 產品） |
+| Gemini `gemini-decision-2`、`gemini-decision-1` | 付費層 US$0.10 每百萬 tokens；免費層免費（資料會用於改善 Google 產品） |
 
 價格可能隨時調整，請以各家官方價格頁為準。
 

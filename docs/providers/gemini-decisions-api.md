@@ -4,7 +4,7 @@ Google AI Studio 提供的結構化決策 API，題型與 SystemOne 相同（`no
 
 - **Profile id**：`gemini-decisions-api`
 - **端點**：`POST https://generativelanguage.googleapis.com/v1beta/decisions`
-- **模型**：`gemini-decision-1`（唯一可用的模型）
+- **模型** 為 `gemini-decision-2`（預設）與 `gemini-decision-1`
 - **驗證**：`x-goog-api-key` 標頭
 - **API 版本**：只在 Gemini Developer API 的 `v1beta` 提供
 - **實作**：[`src/lib/gemini-decisions.ts`](../../src/lib/gemini-decisions.ts)
@@ -14,7 +14,7 @@ Google AI Studio 提供的結構化決策 API，題型與 SystemOne 相同（`no
 1. 到 Google AI Studio 的 API Key 頁面建立金鑰。
 2. 開啟「端點與金鑰設定」，選擇 **Gemini Decisions API**，填入 API Key。
 3. 預設為 Direct Mode，瀏覽器直接呼叫 Gemini API；需要時可切換為 Proxy Mode。
-4. 模型欄位固定為 `gemini-decision-1`，不會呼叫模型探索。
+4. 在「預設模型名稱」選擇模型。主畫面的「Model」選單也可切換版本。兩處使用同一份內建清單，無須查詢 `/models`。
 
 `baseUrl` 可以是 `https://generativelanguage.googleapis.com`、`…/v1beta` 或完整的 `…/v1beta/decisions`，`buildGeminiDecisionsEndpoint()` 都會解析成同一個端點。
 
@@ -25,7 +25,7 @@ curl -s -X POST "https://generativelanguage.googleapis.com/v1beta/decisions" \
   -H "x-goog-api-key: $GEMINI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gemini-decision-1",
+    "model": "gemini-decision-2",
     "input": "The blue mug I ordered on Monday arrived cracked on Wednesday.",
     "questions": {
       "is_damaged": { "type": "noul", "instructions": "Did the item arrive damaged?" }
@@ -54,7 +54,7 @@ S1 Studio 的「匯出程式碼」會依目前的問題產生上述兩種 SDK �
 | 問題鍵 | 可含 `.`，最長 100 字元 | 不可含 `.`，最長 64 字元 |
 | choice 同分 | 選項排列順序 | 選項鍵的 UTF-8 位元組排序 |
 | score 數值 | 依提供者而定 | 等級索引（0 到「等級數 − 1」） |
-| noul 範圍 | 0 到 1 | 0.01 到 0.99 |
+| noul 範圍 | 0 到 1 | Decision 2 為 0 到 1，Decision 1 為 0.01 到 0.99 |
 | usage | `input_tokens`、`output_tokens` | `total_input_tokens`、`total_output_tokens`、`total_tokens`、`input_tokens_by_modality` |
 
 逐欄說明見 [請求格式差異](../formats/request.md) 與 [回應格式差異](../formats/response.md)。
@@ -82,7 +82,8 @@ S1 Studio 的「匯出程式碼」會依目前的問題產生上述兩種 SDK �
 
 ## 行為說明
 
-- **問題彼此獨立**：每個問題各自針對同一份 `input` 評估，增減其他問題不影響結果。
+- 每個問題都針對同一份 `input` 獨立評估。Decision 2 在增減同批問題時可能出現細微的數值差異。
+- `score` 的 `confidence` 在 Decision 2 依各等級的機率分布集中程度計算，Decision 1 取各等級機率的最大值。切換版本後，請依[官方遷移指南](https://aistudio.google.com/docs/decisions-api#calibration-migration)重新檢查判定門檻。
 - **choice 排序**：選項鍵先依 UTF-8 位元組排序再評估，完全同分時取排序最前面的鍵。
 - **輸出 token**：`total_output_tokens` 永遠為 0。
 
@@ -119,7 +120,7 @@ access-control-allow-methods: DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT
 ## 參考資料
 
 - [Gemini Decisions API](https://aistudio.google.com/docs/decisions-api)（官方主要文件）
-- [Gemini Decision 模型頁](https://aistudio.google.com/docs/models/gemini-decision-1)
+- [Gemini Decision 2](https://aistudio.google.com/docs/models/gemini-decision-2) 與 [Gemini Decision 1](https://aistudio.google.com/docs/models/gemini-decision-1)
 - [Using Gemini API keys](https://aistudio.google.com/docs/api-key)
 - [Google AI Studio API Key 管理頁](https://aistudio.google.com/apikey)（需登入）
 - [Files API](https://aistudio.google.com/docs/files)

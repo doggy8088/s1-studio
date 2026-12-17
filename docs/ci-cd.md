@@ -74,7 +74,7 @@ curl -s -X POST https://s1-studio.miniasp.com/api/proxy \
   -H "Authorization: Bearer $GEMINI_API_KEY" \
   -H "x-s1-target-url: https://generativelanguage.googleapis.com/v1beta/decisions" \
   -H "Content-Type: application/json" \
-  -d '{"model":"gemini-decision-1","input":"My order arrived broken.","questions":{"q":{"type":"noul","instructions":"Is the item damaged?"}}}'
+  -d '{"model":"gemini-decision-2","input":"My order arrived broken.","questions":{"q":{"type":"noul","instructions":"Is the item damaged?"}}}'
 
 # 3. 確認內建模擬器
 curl -s -X POST https://s1-studio.miniasp.com/api/mock-systemone/v1/systemone \
