@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">
+<title>決策模型實測｜Gemini Decision 與 TypeSafe Jev｜S1 Studio</title>
+<style>:root{
+--ink-1:#14181d; --ink-2:#3d4650; --ink-3:#6b7683; --ink-4:#98a2ae;
+--line:#e3e7ec; --line-2:#cfd6de; --bg:#fff; --bg-soft:#f7f9fb; --bg-tint:#eff4f9;
+--brand:#1f5f8b; --brand-bg:#e8f1f8;
+--ok:#1b7f5f;   --ok-bg:#e9f5f0;  --ok-line:#bfe3d5;
+--warn:#8a5f00; --warn-bg:#fdf4e3; --warn-line:#f0d799;
+--risk:#a4342b; --risk-bg:#fbeeec; --risk-line:#e8c4bf;
+--s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+--r:10px; --r-sm:6px;
+--shadow:0 1px 2px rgba(20,24,29,.05), 0 8px 24px -12px rgba(20,24,29,.12);
+--wrap:1280px; --prose:45em; --side:216px;
+--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+html{ font-size:16px; -webkit-text-size-adjust:100%; }
+body{
+margin:0; background:var(--bg); color:var(--ink-1);
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+font-size:16px; line-height:1.75; letter-spacing:.01em;
+font-variant-numeric:tabular-nums;
+word-break:break-word;
+}
+.wrap{ max-width:var(--wrap); margin:0 auto; padding:0 var(--s6); }
+h1{ font-size:clamp(28px,3.4vw,40px); line-height:1.25; letter-spacing:-.01em; margin:0 0 var(--s4); }
+h2{ font-size:clamp(21px,2.2vw,26px); line-height:1.35; margin:0 0 var(--s4); }
+h3{ font-size:18px; line-height:1.45; margin:var(--s6) 0 var(--s3); color:var(--ink-2); }
+p,li{ margin:0 0 var(--s3); }
+code,kbd{ font-family:var(--mono); font-size:.88em;
+background:var(--bg-tint); padding:.1em .34em; border-radius:var(--r-sm);
+border:1px solid #dbe6f0; overflow-wrap:anywhere; }
+a{ color:var(--brand); }
+.prose, main section > p, main section > ul, main section > ol,
+.tldr, .note, .quote{ max-width:var(--prose); }
+.shell{
+max-width:var(--wrap); margin:0 auto; padding:0 var(--s6) var(--s6);
+display:grid; grid-template-columns:var(--side) minmax(0,1fr);
+gap:var(--s7); align-items:start;
+}
+.side{ position:relative; align-self:stretch; }
+.sidetoc{
+position:sticky; top:var(--s4); max-height:calc(100vh - 32px); overflow:auto;
+padding:var(--s4) 0 var(--s4) var(--s3); border-left:2px solid var(--line);
+font-size:13px; line-height:1.5;
+}
+.sidetoc .side-title{
+font-size:11px; letter-spacing:.14em; color:var(--ink-4); font-weight:700;
+text-transform:uppercase; margin:0 0 var(--s3);
+}
+.sidetoc ol{ list-style:none; margin:0; padding:0; }
+.sidetoc li{ margin:0; }
+.sidetoc a{
+display:block; padding:5px 10px 5px 10px; color:var(--ink-3); text-decoration:none;
+border-left:2px solid transparent;  border-radius:0 var(--r-sm) var(--r-sm) 0;
+}
+.sidetoc a:hover{ color:var(--brand); background:var(--bg-soft); }
+.sidetoc a.active{
+color:var(--brand); font-weight:600; background:var(--brand-bg); border-left-color:var(--brand);
+}
+.sidetoc .side-foot{
+margin-top:var(--s4); padding-top:var(--s3); border-top:1px solid var(--line);
+color:var(--ink-4); font-size:11.5px; line-height:1.6;
+}
+@media (max-width:1199px){
+.shell{ display:block; max-width:var(--wrap); padding:0 var(--s6); }
+.side{ display:none; }
+}
+main{ min-width:0; }
+.toc-mobile{ display:none; margin:var(--s5) 0 var(--s6); border:1px solid var(--line); border-radius:var(--r); padding:var(--s3) var(--s4); }
+.toc-mobile summary{ cursor:pointer; font-weight:600; color:var(--ink-2); font-size:15px; }
+.toc-mobile ol{ margin:var(--s3) 0 0; padding-left:1.3em; columns:2; column-gap:var(--s5); }
+.toc-mobile li{ margin:0 0 var(--s2); break-inside:avoid; }
+.toc-mobile a{ text-decoration:none; }
+@media (max-width:1199px){ .toc-mobile{ display:block; } }
+.cover{ padding:var(--s8) 0 var(--s6); border-bottom:1px solid var(--line); }
+.cover-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:var(--s4); margin:0 0 var(--s4); }
+.eyebrow{ color:var(--brand); font-size:13px; font-weight:600; letter-spacing:.12em; margin:0; }
+.stamp{
+flex:0 0 auto; font-family:var(--mono);
+font-size:10.5px; font-weight:700; letter-spacing:.18em; text-transform:uppercase;
+color:var(--risk); background:var(--risk-bg); border:1px solid var(--risk-line);
+padding:4px 10px; border-radius:4px; white-space:nowrap;
+}
+.lead{ font-size:18px; color:var(--ink-2); max-width:var(--prose); margin:0 0 var(--s5); }
+.meta-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s4); margin-top:var(--s5); }
+.meta-grid > div{ border:1px solid var(--line); border-radius:var(--r); padding:var(--s4); background:var(--bg-soft); }
+.meta-grid dt{ font-size:12.5px; color:var(--ink-3); margin:0 0 var(--s1); letter-spacing:.04em; }
+.meta-grid dd{ margin:0; font-size:14.5px; color:var(--ink-1); }
+.confidential{ margin-top:var(--s4); font-size:12.5px; color:var(--ink-3); max-width:var(--prose); }
+.summary{
+background:var(--bg); border:1px solid var(--line-2); border-radius:var(--r);
+box-shadow:var(--shadow); padding:var(--s5); margin:var(--s6) 0 var(--s5);
+}
+.summary h2{ font-size:20px; margin:0 0 var(--s4); }
+.summary ol{ margin:0; padding-left:1.3em; }
+.summary li{ margin-bottom:var(--s3); }
+.summary li:last-child{ margin-bottom:0; }
+.summary li span.src{ display:block; color:var(--ink-3); font-size:12.5px; line-height:1.6; }
+.kpi{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin:0 0 var(--s5); }
+.kpi-card{
+background:#fff; border:1px solid var(--line); border-top:3px solid var(--brand);
+border-radius:var(--r-sm); box-shadow:var(--shadow); padding:var(--s3) var(--s4);
+}
+.kpi-card.is-risk{ border-top-color:var(--risk); }
+.kpi-card.is-warn{ border-top-color:var(--warn); }
+.kpi-num{
+display:block; font-family:var(--mono); font-size:24px; font-weight:700; line-height:1.2;
+color:var(--ink-1); letter-spacing:-.02em;
+}
+.kpi-card.is-risk .kpi-num{ color:var(--risk); }
+.kpi-num small{ font-size:12px; font-weight:600; color:var(--ink-3); letter-spacing:0; margin-left:2px; }
+.kpi-label{ display:block; font-size:12.5px; color:var(--ink-3); line-height:1.5; margin-top:2px; }
+@media (max-width:760px){ .kpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+main > section{ scroll-margin-top:var(--s4); }
+main > section + section{
+border-top:1px solid var(--line); margin-top:var(--s7); padding-top:var(--s6);
+}
+.secnum{
+font-family:var(--mono); font-size:.78em; font-weight:700; color:var(--brand);
+letter-spacing:.02em; margin-right:.4em;
+}
+.tldr{
+border-left:3px solid var(--brand); background:var(--brand-bg);
+padding:var(--s3) var(--s4); border-radius:0 var(--r-sm) var(--r-sm) 0; margin:0 0 var(--s4);
+}
+.tldr strong{ color:var(--brand); }
+.note{
+background:var(--bg-soft); border:1px solid var(--line); border-left:3px solid var(--line-2);
+border-radius:var(--r-sm); padding:var(--s4); margin:var(--s4) 0; font-size:14.5px;
+}
+.note.alert{ border-left-color:var(--warn); background:#fdfaf3; border-color:var(--warn-line); }
+.note strong{ color:var(--ink-1); }
+ul.tight, ol.tight{ padding-left:1.3em; }
+ul.tight li, ol.tight li{ margin-bottom:var(--s2); }
+.hr{ border:0; border-top:1px solid var(--line); margin:var(--s7) 0; }
+.table-wrap{ margin:var(--s4) 0 var(--s5); }
+.table-wrap table{ margin:0; }
+table{ width:100%; table-layout:fixed; border-collapse:collapse; font-size:14.5px; }
+th,td{ padding:10px 12px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); }
+th{
+background:var(--bg-soft); font-weight:600; color:var(--ink-2); font-size:13.5px;
+border-bottom:1px solid var(--line-2);
+}
+tbody tr:hover{ background:var(--bg-soft); }
+td code, th code{ font-size:12.5px; padding:.05em .3em; border:1px solid #dbe6f0; }
+tr.risk-row{ background:#fffafa; }
+tr.risk-row:hover{ background:#fdf3f2; }
+tr.risk-row td:first-child{ box-shadow:inset 3px 0 0 var(--risk); }
+.badge{
+display:inline-block; font-size:11.5px; line-height:1.55; padding:1px 7px;
+border-radius:999px; font-weight:500; white-space:nowrap; border:1px solid transparent;
+vertical-align:baseline;
+}
+.badge.ok{ color:var(--ok); border-color:var(--ok-line); background:#f6fbf9; }
+.badge.mid{ color:var(--warn); border-color:var(--warn-line); background:#fdfaf3; }
+.badge.bad{ color:var(--risk); border-color:var(--risk-line); background:#fdf7f6; }
+.lvl{
+display:inline-block; font-size:12.5px; line-height:1.5; padding:2px 10px;
+border-radius:999px; font-weight:700; white-space:nowrap; letter-spacing:.02em;
+}
+.lvl.high{ color:#fff; background:var(--risk); }
+.lvl.mid{ color:var(--warn); background:var(--warn-bg); border:1px solid var(--warn-line); }
+.lvl.low{ color:var(--ink-2); background:var(--bg-soft); border:1px solid var(--line-2); }
+footer{
+margin-top:var(--s8); padding:var(--s6) 0 var(--s7); border-top:1px solid var(--line);
+color:var(--ink-3); font-size:13px;
+}
+footer p{ margin:0 0 var(--s2); }
+.foot-conf{ font-family:var(--mono); font-size:11px; letter-spacing:.16em; color:var(--risk); font-weight:700; }
+@media (max-width:760px){
+.toc-mobile ol{ columns:1; }
+.meta-grid{ grid-template-columns:1fr; }
+.table-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:var(--r-sm); }
+.table-wrap table{ min-width:680px; }
+.letter-head .draft-tag{ position:static; display:inline-block; margin-bottom:var(--s2); }
+}
+@media print{
+html,body{ -webkit-print-color-adjust:exact; print-color-adjust:exact; background:#fff; }
+body{ font-size:10.5pt; line-height:1.6; }
+.side,.toc-mobile,.no-print{ display:none !important; }
+.shell{ display:block; max-width:none; padding:0; }
+.wrap{ max-width:none; padding:0; }
+.cover{ padding-top:0; }
+main > section + section{ border-top:1px solid #e3e7ec; margin-top:18px; padding-top:14px; }
+table{ break-inside:auto; font-size:9pt; }
+thead{ display:table-header-group; }
+tfoot{ display:table-footer-group; }
+tr{ break-inside:avoid; }
+h1,h2,h3{ break-after:avoid; break-inside:avoid; }
+.note,.tldr,.summary,.quote,.kpi-card,.meta-grid > div{ break-inside:avoid; }
+.table-wrap{ overflow:visible !important; border:0 !important; }
+.table-wrap table{ min-width:0 !important; }
+.sidetoc{ display:none !important; }
+a{ color:inherit; text-decoration:none; }
+.kpi{ grid-template-columns:repeat(4,1fr); }
+.meta-grid{ grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+footer{ break-inside:avoid; margin-top:22px; padding:12px 0 0; }
+}
+@page{ size:A4; margin:16mm 14mm 20mm; }
+*,*::before,*::after{box-sizing:border-box}
+:root{--ink-3:#536171;--ink-4:#596779}
+html{scroll-padding-top:8px}
+body{overflow-wrap:anywhere}
+.cover{border-top:6px solid var(--brand);padding-top:var(--s7);background:linear-gradient(180deg,#f5f9fc 0%,#fff 85%)}
+.eyebrow{letter-spacing:.095em}
+.cover-top{align-items:center}
+.cover-top .stamp{margin:0}
+.meta-grid>div{background:#fff;border-left:3px solid #b8d3e6}
+.meta-grid dd{font-size:15px}
+.confidential{margin-bottom:0}
+.summary h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.summary h2 small{font-size:11px;color:var(--brand);letter-spacing:.12em}
+.summary ol{font-size:15px}
+.summary li span.src{margin-top:2px}
+.kpi-card{background:linear-gradient(180deg,#f6fafd 0%,white 88%)}
+.kpi-label{color:var(--ink-2)}
+.kpi-num{color:var(--brand)}
+.side{padding-top:var(--s6)}
+.sidetoc{font-size:14px}
+.sidetoc a{padding:6px 8px}
+.sidetoc .side-title{font-weight:700;color:var(--brand)}
+main>section:not(.summary)>h2{display:flex;align-items:baseline;gap:8px}
+.secnum{margin-right:0}
+src,.src,.small{font-size:13px;color:var(--ink-3);line-height:1.7}
+.source{font-size:13px;color:var(--ink-3)}
+.source code,.summary code{font-size:.95em}
+strong,b{font-weight:650}
+em{font-style:normal;color:var(--brand);font-weight:650}
+.tldr{font-size:16px}
+.tagline{font-weight:650;color:var(--brand);margin-right:8px}
+.table-wrap{overflow-x:auto;border-radius:var(--r-sm);border-top:1px solid var(--line-2)}
+.table-wrap table{min-width:736px;line-height:1.6}
+thead th{background:#eff4f9;color:#334d60}
+tbody td:first-child{font-weight:600;color:var(--ink-2)}
+td,th{overflow-wrap:anywhere;letter-spacing:0}
+td small{display:block;font-size:.9em;color:var(--ink-3)}
+.table-wrap:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.i{font-family:var(--mono);font-size:.91em;letter-spacing:-.025em}
+.bar{height:6px;background:var(--line);margin:5px 0 1px;border-radius:3px;max-width:92%}
+.bar>span{display:block;height:100%;background:var(--brand);border-radius:3px}
+.bar.faint>span{background:#678eaa}
+.sublabel{font-size:13px;color:var(--ink-3);margin-top:var(--s1)}
+.no-print button{cursor:pointer;font:inherit;font-size:14px;line-height:1.5;border:1px solid var(--brand);padding:8px 16px;background:#fff;color:var(--brand);font-weight:650;border-radius:6px}
+.no-print button:hover{background:var(--brand-bg)}
+.note .badge{margin-right:6px}
+.flow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.ledger td{font-size:14px;padding:8px 12px}
+.ledger td:nth-child(1){font-family:var(--mono);color:var(--brand)}
+.ledger td .sub{font-size:.93em;color:var(--ink-3);font-family:inherit}
+.source .badge{margin-right:6px}
+.missing{color:var(--ink-3)}
+@media screen and (min-width:761px) and (max-width:810px){
+ .shell,.wrap{padding-left:16px;padding-right:16px}
+}
+@media screen and (max-width:760px){
+ .wrap,.shell{padding-left:16px;padding-right:16px}
+ .summary{padding:16px}
+ .cover{padding:32px 0 24px}
+ .kpi-card{padding:12px}
+ .kpi-num{font-size:21px}
+ .eyebrow{font-size:11px}
+ .stamp{font-size:10px;letter-spacing:.04em;padding:4px 6px}
+ .lead{font-size:16px}
+ .meta-grid{gap:8px}
+ .meta-grid>div{padding:12px}
+ .kpi{gap:8px}
+ .meta-grid dd{font-size:14px}
+ .cover-top{gap:8px}
+ .table-wrap{border-top:1px solid var(--line-2)}
+ .summary li{font-size:14.5px}
+}
+@media print{
+ body{line-height:1.55;letter-spacing:0}
+ .cover{border-top-width:4px;padding:16px 0;background:white}
+ .cover-top{margin-bottom:12px}
+ h1{font-size:24pt;margin-bottom:12px}
+ .lead{font-size:12pt;margin-bottom:16px}
+ .meta-grid{margin-top:16px;gap:8px}
+ .meta-grid>div{padding:8px 12px}
+ .meta-grid dd,.summary li{font-size:10pt}
+ .confidential{margin-top:12px}
+ .kpi{margin-bottom:16px;gap:8px}
+ .summary{box-shadow:none;margin:16px 0 0;padding:16px}
+ .summary h2{font-size:13.5pt;margin-bottom:12px}
+ .summary li{margin-bottom:8px;line-height:1.45}
+ .summary li span.src{font-size:8.5pt}
+ .kpi-label{font-size:8.5pt}
+ .kpi-num{font-size:15pt}
+ .kpi-card{padding:8px;background:white;box-shadow:none}
+ .kpi-num small{font-size:8pt}
+ main>section+section{break-before:page;margin-top:0;padding-top:12px;border-top:2px solid var(--brand)}
+ h2{font-size:17pt;margin-bottom:16px}
+ h3{font-size:12pt;margin:16px 0 8px}
+ .tldr{font-size:10.5pt;padding:8px 12px;margin-bottom:12px}
+ .source,.small,.src{font-size:8.5pt}
+ .note{font-size:10pt;padding:12px;margin:12px 0}
+ .table-wrap{border-radius:0;margin:12px 0 16px}
+ .table-wrap table{line-height:1.4}
+ table th,table td,.ledger td{font-size:9.2pt;padding:7px 8px}
+ th code,td code{font-size:8.4pt}
+ table th{font-size:9pt}
+ .badge{font-size:8pt}
+ .bar{height:4px;margin-top:4px}
+ .sublabel,td small{font-size:8.5pt}
+ h3,.source{break-after:avoid}
+ p,li{orphans:2;widows:2}
+ footer p{font-size:8.5pt}
+}
+.break-point::before{content:"　／　"}
+@media screen and (max-width:1050px),print{
+ .break-point{display:block}
+ .break-point::before{content:none}
+}
+@media print{
+ #s11 td,#s11 th{padding:5px 8px;font-size:9pt}
+ #s11 .source,#s11 .small{font-size:8.5pt;line-height:1.45;margin-bottom:8px}
+ #s11 .table-wrap{margin:8px 0 12px}
+ #s11 td code{font-size:8pt}
+ #s11 h3{margin:12px 0 8px}
+ #s11 .tldr{margin-bottom:8px}
+ footer{margin-top:16px;padding-top:8px}
+ footer p{margin:0 0 4px}
+ .ledger td{padding:8px;line-height:1.5}
+}
+:root{--brand:#155c87;--brand-bg:#eaf4fa;--faint:#d9eaf4;--chart:#2978a4}
+.cover{padding:32px 0 24px;background:linear-gradient(120deg,#f2f8fc,#fff 86%)}
+.cover-top{margin-bottom:12px}
+.cover h1{font-size:clamp(26px,3vw,38px);margin-bottom:12px}
+.cover .lead{max-width:55em;line-height:1.6;font-size:17px;margin-bottom:16px}
+.cover .stamp,.foot-conf{background:transparent;color:var(--brand);border-color:#bdd5e4;letter-spacing:.08em}
+.cover .stamp{font:600 12px var(--mono)}
+.metrics{display:flex;gap:6px 24px;flex-wrap:wrap;color:var(--ink-3);font-size:14px}
+.metrics b{font-size:16px;color:var(--brand);margin-right:4px}
+.jump{display:flex;align-items:center;gap:16px}
+.jump a{font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+#compare{padding-top:32px}
+main #compare+section{padding-top:24px;margin-top:32px;border-top:1px solid var(--line)}
+.bench-head,.keyline,.case-nav,.selectors,.switcher,.selectors label,.legend{display:flex;align-items:center;gap:8px}
+.bench-head,.keyline{justify-content:space-between;flex-wrap:wrap;gap:12px}
+#compare h2,#compare h3{margin:0}
+#compare h2{font-size:23px}
+#compare h3{font-size:17px}
+#compare button,#compare select{font:inherit;font-size:14px;line-height:1.4;cursor:pointer;color:var(--ink-2);letter-spacing:0}
+.switcher{background:var(--bg-soft);border:1px solid var(--line);padding:3px;border-radius:8px;gap:4px}
+.switcher button{padding:7px 14px;background:transparent;border:0;border-radius:5px}
+#compare .switcher button[aria-pressed="true"]{color:#fff;background:var(--brand);font-weight:600}
+#compare button:hover:not(:disabled):not([aria-pressed="true"]){color:var(--brand);background:var(--brand-bg)}
+#compare button:disabled{cursor:default;color:var(--ink-4);background:var(--bg-soft)}
+#compare :focus-visible{outline:3px solid #4682a7;outline-offset:2px}
+#overview{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.plot{margin:0;border:1px solid #d4e2ec;border-radius:10px;padding:16px;min-width:0}
+.plot figcaption{font-weight:650;font-size:17px;line-height:1.4}
+.plot .sub{font-size:12px;color:var(--ink-3);margin:4px 0 16px}
+.plotline{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 4px;line-height:1.5;font-size:13.5px}
+.plotline b{font-weight:650;font-size:14px}
+.plotline.best b{color:var(--brand)}
+.track{height:9px;border-radius:2px;background:var(--bg-tint);margin:5px 0 14px}
+.track span{display:block;background:#6892ad;height:100%;border-radius:2px}
+.best+.track span{background:var(--brand)}
+.track:last-child{margin-bottom:4px}
+.caption,.keyline,.trace-legend{font-size:13px;color:var(--ink-3)}
+main section>p.caption{margin-top:8px;max-width:var(--prose)}
+.explore{margin-top:32px;border-top:1px solid var(--line);padding-top:24px;scroll-margin-top:12px}
+.selectors{gap:16px;flex-wrap:wrap}
+.selectors label{color:var(--ink-3);font-size:13px}
+#compare select,.case-nav button{border:1px solid #bbcfdb;background:white;border-radius:6px;min-height:36px;padding:6px 10px}
+.keyline{margin:16px 0 8px}
+.legend{gap:5px}
+.legend i,.tile{font:700 14px/1 var(--mono);background:#c7e0ef;color:#155c87;display:grid;place-items:center;border-radius:3px}
+.legend i{width:16px;height:16px}
+#compare .miss{background:#f9dfda;color:#9c3628}
+#heat{display:grid;grid-template-columns:144px minmax(0,1fr);gap:0 8px}
+.models,.columns,.stripe{display:grid;gap:4px}
+.models,.stripe{grid-template-rows:18px repeat(4,26px)}
+.models{font-size:13px;align-items:center}
+.models span{display:flex;justify-content:space-between;align-items:center;gap:4px;font-weight:550}
+.models span b{color:var(--brand)}
+.columns{grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:0}
+#heat .stripe{background:transparent;border:0;padding:0 2px 3px;border-radius:4px;min-width:0}
+#heat .stripe[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--brand);background:var(--brand-bg)}
+#heat .stripe[aria-pressed="true"] .tile:not(.miss){background:var(--chart)}
+#heat .stripe[aria-pressed="true"] .miss{background:var(--risk);color:#fff}
+#heat .stripe:focus-visible{outline-offset:0}
+.stripe .tick{font:11px/18px var(--mono);color:var(--ink-3)}
+.inspector{margin-top:16px;border:1px solid #d4e2ec;border-radius:10px;padding:16px;background:#f8fbfd}
+.case-nav{gap:4px}
+#compare .case-nav button{font-size:13px;min-height:32px}
+#detail p,#detail details{margin:12px 0;font-size:14px}
+#detail details summary{color:var(--brand);cursor:pointer;font-weight:600}
+#detail details p,.raw-text{white-space:pre-wrap;color:var(--ink-2);line-height:1.65;max-width:50em}
+#detail .answers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.answer{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:13px}
+.answer strong{font-size:14px;display:block;color:var(--ink-1);margin-bottom:4px}
+.answer div{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;color:var(--ink-3)}
+.answer b{color:var(--ink-2);font-weight:550}
+.answer .wrong b,.answer .wrong{color:var(--risk);font-weight:650}
+#detail .gold{padding:8px 0;border-top:1px solid #d4e2ec;color:var(--brand);font-size:14px;font-weight:600}
+.ledger button{color:var(--brand);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;border:0;padding:0;background:transparent}
+body .source,body section .small{line-height:1.65}
+#spread{margin:16px 0}
+.spread-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.spread-grid figure{border-radius:8px;margin:0;border:1px solid var(--line);padding:16px}
+.spread-grid figcaption{font-weight:650}
+.trace{display:grid;grid-template-columns:95px minmax(0,1fr) 42px;align-items:center;gap:12px;font-size:13px;margin-top:8px}
+.trace-axis{position:relative;border-bottom:1px solid var(--line-2);height:26px;background:linear-gradient(to right,#f4f6f8 50%,var(--brand-bg) 50%)}
+.trace-axis::after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed #64727f}
+.trace-axis i{position:absolute;height:7px;width:7px;border-radius:50%;background:var(--brand);border:1px solid white}
+.trace-axis i.low{background:var(--risk)}
+.trace-legend{margin:8px 0}
+@media screen and (max-width:1199px){
+ #compare{padding-top:0}
+ .toc-mobile{margin:16px 0 24px}
+}
+@media screen and (max-width:930px){
+ #overview{gap:8px}
+ .plot,.answer{padding:12px}
+ #detail .answers,.spread-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .trace{grid-template-columns:88px minmax(0,1fr) 38px;gap:8px}
+}
+@media screen and (max-width:760px){
+ .cover{padding:20px 0 12px}
+ .cover .lead{font-size:15px}
+ .jump{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+ .jump .stamp{display:none}
+ .jump a{font-size:13px}
+ .metrics{gap:4px 12px;font-size:12px}
+ .metrics b{font-size:14px}
+ #overview,.spread-grid{grid-template-columns:1fr}
+ #compare h2{font-size:20px}
+ .plot{padding:12px 16px;display:grid;grid-template-columns:1fr;gap:5px}
+ .plot figcaption{font-size:16px}
+ .plot .sub{margin:0 0 4px}
+ .plotline{font-size:13px}
+ .track{height:6px;margin:0 0 4px}
+ .selectors{gap:8px}
+ #heat{grid-template-columns:120px minmax(0,1fr);gap:4px}
+ .models{font-size:12px;letter-spacing:0}
+ .columns{grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:8px 0}
+ #heat .stripe{padding:0 1px 2px}
+ .models,.stripe{grid-template-rows:18px repeat(4,24px)}
+ #heat{row-gap:12px}
+ #compare select{font-size:14px}
+ .selectors label{display:grid;gap:2px;font-size:12px}
+ .switcher{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:2px}
+ #compare .switcher button{padding:8px 4px;font-size:13px}
+ .inspector{padding:12px}
+ .case-nav button{padding:5px 8px}
+ .answer{padding:8px}
+ .answer strong{font-size:13px}
+ .answer div{font-size:12px}
+}
+@media print{
+ .cover .lead{font-size:11pt}
+ .metrics,.jump{display:none}
+ .cover{padding:12px 0}
+ #compare{padding-top:14px}
+ .switcher,.explore,#spread{display:none}
+ #compare h2{font-size:14pt}
+ #overview{gap:8px;margin-top:12px}
+ .plot{padding:8px}
+ .plot figcaption{font-size:10.5pt}
+ .plot .sub,.plotline,.plotline b,.caption{font-size:8pt}
+ .plot .sub{margin-bottom:8px}
+ .track{height:5px;margin:2px 0 5px}
+ main #compare+section{margin:12px 0 0;padding-top:12px;break-before:auto}
+ .summary ol{font-size:9pt}
+ .summary .kpi{display:none}
+ .ledger button{color:var(--brand);text-decoration:none}
+}
+</style></head><body>
+<header class="cover"><div class="wrap">
+<div class="cover-top">
+<p class="eyebrow">S1 STUDIO　／　2026.12.18</p>
+<div class="jump"><a href="#exec">閱讀報告</a><a href="#s11">匯出資料</a><span class="stamp">合成案例實測</span></div>
+</div>
+<h1>決策模型實測與選型建議</h1>
+<p class="lead">主測由 <strong>Gemini Decision 2</strong> 和 <strong>jev-preview</strong> 並列第一。Decision 2 回應較快，時序加測也少錯兩筆，建議保留為預設。</p>
+<div class="metrics"><span><b>4</b> 款模型</span><span><b>48</b> 案主測</span><span><b>24</b> 案加測</span><span><b>736</b> 次請求</span><span><b>2,208</b> 個判斷</span></div>
+</div></header>
+<div class="shell"><aside class="side"><nav class="sidetoc" aria-label="章節導覽">
+<p class="side-title">評測目錄</p><ol><li><a href="#compare">模型圖表</a></li><li><a href="#exec">決策摘要</a></li><li><a href="#s1">§1　四個模型的成績</a></li><li><a href="#s2">§2　題目與判分方式</a></li><li><a href="#s3">§3　二元判斷與機率</a></li><li><a href="#s4">§4　分流與分級</a></li><li><a href="#s5">§5　換語言與重跑</a></li><li><a href="#s6">§6　亂序與跨日紀錄</a></li><li><a href="#s7">§7　45 分鐘的邊界</a></li><li><a href="#s8">§8　延遲與用量</a></li><li><a href="#s9">§9　選型與導入建議</a></li><li><a href="#s10">§10　逐案錯誤明細</a></li><li><a href="#s11">§11　證據索引</a></li></ol><p class="side-foot">S1 Studio　0.1.26<br>2026.12.18　合成案例實測</p></nav></aside><main>
+<details class="toc-mobile"><summary>評測目錄　圖表、摘要與 11 章</summary><ol><li><a href="#compare">模型圖表</a></li><li><a href="#exec">決策摘要</a></li><li><a href="#s1">§1　四個模型的成績</a></li><li><a href="#s2">§2　題目與判分方式</a></li><li><a href="#s3">§3　二元判斷與機率</a></li><li><a href="#s4">§4　分流與分級</a></li><li><a href="#s5">§5　換語言與重跑</a></li><li><a href="#s6">§6　亂序與跨日紀錄</a></li><li><a href="#s7">§7　45 分鐘的邊界</a></li><li><a href="#s8">§8　延遲與用量</a></li><li><a href="#s9">§9　選型與導入建議</a></li><li><a href="#s10">§10　逐案錯誤明細</a></li><li><a href="#s11">§11　證據索引</a></li></ol></details>
+<section id="compare" aria-label="模型圖表">
+<div class="bench-head">
+<h2>四款模型比較</h2>
+<div class="switcher" role="group" aria-label="圖表指標">
+<button type="button" data-view="result" aria-pressed="true">成績與速度</button>
+<button type="button" data-view="quality" aria-pressed="false">機率與分級</button>
+<button type="button" data-view="performance" aria-pressed="false">延遲與用量</button>
+</div>
+</div>
+<div id="overview" aria-live="polite"></div>
+<p class="caption" id="definitions"></p>
+<div class="explore no-print" id="explore">
+<div class="bench-head">
+<h2>逐案比較</h2>
+<div class="selectors">
+<label>測試組別<select id="suite" aria-label="測試組別">
+<optgroup label="主測">
+<option value="S">客服留言 · 24 案</option>
+<option value="W" selected>出貨訂單 · 24 案</option>
+</optgroup>
+<optgroup label="時序加測">
+<option value="T">亂序工單 · 24 案</option>
+</optgroup>
+<optgroup label="配對測試">
+<option value="en">英文輸入 · 16 案</option>
+<option value="noise">歷史附件 · 16 案</option>
+<option value="reverse">選項反轉 · 16 案</option>
+<option value="r2">原文第 2 次 · 16 案</option>
+<option value="r3">原文第 3 次 · 16 案</option>
+</optgroup>
+<optgroup label="時間邊界">
+<option value="contrast">調整時間 · 12 組</option>
+<option value="T13">T13 原文 · 重送 10 次</option>
+<option value="T23">T23 原文 · 重送 10 次</option>
+</optgroup>
+</select></label>
+<label>檢視<select id="dimension" aria-label="檢視題型">
+<option value="0">整案通過</option><option value="1">二元判斷</option>
+<option value="2">分流分類</option><option value="3">四級評分</option>
+</select></label>
+</div>
+</div>
+<div class="keyline"><span id="map-note"></span><span class="legend"><i></i>答對　<i class="miss">×</i>答錯</span></div>
+<div id="heat" role="group" aria-label="逐案判斷結果"></div>
+<div class="inspector">
+<div class="bench-head">
+<h3 id="case-name"></h3>
+<div class="case-nav">
+<button type="button" id="prev" aria-label="上一筆">←</button>
+<button type="button" id="next" aria-label="下一筆">→</button>
+<button type="button" id="miss">下一筆錯例</button>
+</div>
+</div>
+<div id="detail" aria-live="polite"></div>
+</div></div>
+<noscript><p>下方各章節提供完整的靜態表格與結論。開啟 JavaScript 可查看圖表及逐案作答。</p></noscript>
+</section>
+<section class="summary" id="exec"><h2>決策摘要 <small>EXECUTIVE SUMMARY</small></h2><div class="kpi">
+<div class="kpi-card "><span class="kpi-num">48<small> / 48</small></span><span class="kpi-label">Decision 2 與 jev-preview 主測並列全對</span></div>
+<div class="kpi-card "><span class="kpi-num">24<small> / 24</small></span><span class="kpi-label">Decision 2 時序加測全對</span></div>
+<div class="kpi-card "><span class="kpi-num">129.83<small> ms</small></span><span class="kpi-label">Decision 2 主測含變體的延遲中位數</span></div>
+<div class="kpi-card is-risk"><span class="kpi-num">6<small> / 6</small></span><span class="kpi-label">jev-latest 將非離島、非會員的折後 499 元訂單誤判為免運</span></div>
+</div><ol>
+<li>主測三題全對的案例，Decision 2 比 Decision 1 多 7 案，jev-preview 比 jev-latest 多 6 案。<span class="src"><a href="#s1">§1 四個模型的成績</a>　summary.txt:44–46</span></li>
+<li>兩款主測全對的模型中，jev-preview 的二元機率更接近標準答案，分級的平均絕對誤差也較低。<span class="src"><a href="#s3">§3 二元判斷與機率</a>　summary.txt:4,34</span></li>
+<li>主測中四款都答對客服題，差異集中在折後免運資格和取消後的件數。<span class="src"><a href="#s4">§4 分流與分級</a>　summary.txt:5–6,15–16,25–26,35–36</span></li>
+<li>亂序工單加測中，jev-preview 漏判兩筆跨日且剛好 45 分鐘的準時回覆。<span class="src"><a href="#s6">§6 亂序與跨日紀錄</a>　extra.txt:16–18,35,45</span></li>
+<li>針對這兩筆錯例各重送十次，Decision 2 答對 20 次，jev-preview 答對 7 次，結果只適用於這兩筆。<span class="src"><a href="#s7">§7 45 分鐘的邊界</a>　audit.txt:7–18</span></li>
+<li>在含變體的 128 組配對請求中，Decision 2 有 120 組比 jev-preview 快，兩者的成對時間差中位數為 54.23 毫秒。<span class="src"><a href="#s8">§8 延遲與用量</a>　audit.txt:20</span></li>
+</ol></section>
+<section id="s1"><h2><span class="secnum">§1</span>四個模型的成績</h2><div class="tldr"><strong>重點</strong>　客服與出貨主測由 Gemini Decision 2 和 jev-preview 並列。時序加測只有 Decision 2 全對，兩者差距來自同一種時間邊界。</div>
+<p class="source"><span class="badge ok">已驗證</span>　主測見 summary.txt:4–46，加測見 extra.txt:4–22。同欄的四款模型使用相同案例，橫條從零起算。</p>
+<div class="table-wrap" role="region" aria-label="整案通過率" tabindex="0"><table class="" aria-label="整案通過率"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">主測合計</th><th scope="col">其中出貨案例</th><th scope="col">另計時序加測</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td><b>48 / 48</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td><td><b>24 / 24</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td><td><b>24 / 24</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td></tr>
+<tr><td>jev-preview</td><td><b>48 / 48</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td><td><b>24 / 24</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td><td><b>22 / 24</b>　<small style="display:inline">91.7%</small><div aria-hidden="true" class="bar faint"><span style="width:91.667%"></span></div></td></tr>
+<tr><td>jev-latest</td><td><b>42 / 48</b>　<small style="display:inline">87.5%</small><div aria-hidden="true" class="bar faint"><span style="width:87.500%"></span></div></td><td><b>18 / 24</b>　<small style="display:inline">75.0%</small><div aria-hidden="true" class="bar faint"><span style="width:75.000%"></span></div></td><td><b>14 / 24</b>　<small style="display:inline">58.3%</small><div aria-hidden="true" class="bar faint"><span style="width:58.333%"></span></div></td></tr>
+<tr><td>Gemini Decision 1</td><td><b>41 / 48</b>　<small style="display:inline">85.4%</small><div aria-hidden="true" class="bar faint"><span style="width:85.417%"></span></div></td><td><b>17 / 24</b>　<small style="display:inline">70.8%</small><div aria-hidden="true" class="bar faint"><span style="width:70.833%"></span></div></td><td><b>15 / 24</b>　<small style="display:inline">62.5%</small><div aria-hidden="true" class="bar faint"><span style="width:62.500%"></span></div></td></tr>
+</tbody></table></div>
+<p>主測包含客服與出貨各 24 案。<strong>客服 24 案四款皆全對</strong>，因此主測排名完全取決於出貨。每案的二元判斷、分類和分級必須同時答對才算通過。</p>
+<h3>同一題上，哪一方答對了？</h3>
+<div class="table-wrap" role="region" aria-label="模型同題勝負" tabindex="0"><table class="" aria-label="模型同題勝負"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">前者與後者</th><th scope="col">只有前者通過</th><th scope="col">只有後者通過</th><th scope="col">兩者結果一致</th></tr></thead><tbody>
+<tr><td>Decision 2 對 Decision 1</td><td>7 案</td><td>0 案</td><td>41 案</td></tr>
+<tr><td>jev-preview 對 jev-latest</td><td>6 案</td><td>0 案</td><td>42 案</td></tr>
+<tr><td>Decision 2 對 jev-preview</td><td>0 案</td><td>0 案</td><td>48 案</td></tr>
+</tbody></table></div>
+<p class="small">這張表只算主測。時序加測在看過主測成績後才設計，另計 24 案。兩款主測領先模型在加測有 22 案都通過，另外 2 案僅 Decision 2 通過。</p>
+<div class="note"><span class="badge mid">推論</span>建議保留 Decision 2 為 S1 Studio 的 Gemini 預設模型。若服務限定 TypeSafe，建議先以 jev-preview 跑內部案例，再決定是否取代 jev-latest。</div>
+</section>
+<section id="s2"><h2><span class="secnum">§2</span>題目與判分方式</h2><div class="tldr"><strong>重點</strong>　主測先固定題目與答案，再由四款模型逐案作答。只改輸入表達的變體與後續時序加測分開計分，避免重複計算相似案例。</div>
+<p class="source"><span class="badge ok">已驗證</span>　模型清單見 models.json:1、discovery.jsonl:2 和 audit.txt:3–6。題目見 prompts.jsonl:1–2、hard/prompts.jsonl:1。</p>
+<div class="table-wrap" role="region" aria-label="請求名稱與模型身分" tabindex="0"><table class="" aria-label="請求名稱與模型身分"><colgroup><col style="width:29.0000%"><col style="width:32.0000%"><col style="width:39.0000%"></colgroup><thead><tr><th scope="col">報告名稱</th><th scope="col">請求中的模型 ID</th><th scope="col">回應中可確認的版本</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td><code>gemini-decision-2</code></td><td>未回傳版本，依請求名稱記錄</td></tr>
+<tr><td>Gemini Decision 1</td><td><code>gemini-decision-1</code></td><td>未回傳版本，依請求名稱記錄</td></tr>
+<tr><td>jev-latest</td><td><code>jev-latest</code></td><td><code>jev-1.14.0</code></td></tr>
+<tr><td>jev-preview</td><td><code>jev-preview</code></td><td><code>jev-1.16.0</code></td></tr>
+</tbody></table></div>
+<p>TypeSafe 的 <code>GET /v1/models</code> 只列出上述兩個別名，請求也只使用別名。Gemini 清單取自專案設定。每次傳入一段相同的純文字與三個問題，僅依供應商格式轉換欄位。</p>
+<h3>每案一次請求，同時回答三題</h3>
+<div class="table-wrap" role="region" aria-label="判分任務" tabindex="0"><table class="" aria-label="判分任務"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">每組 24 案</th><th scope="col">二元判斷 noul</th><th scope="col">四選一 choice</th><th scope="col">四級評分 score</th></tr></thead><tbody>
+<tr><td>S　客服留言</td><td>目前是否明確要求真人接手</td><td>帳務、物流、商品、帳號</td><td>從無異常到多人完全受阻</td></tr>
+<tr><td>W　出貨訂單</td><td>依地區、會員和折後金額判斷免運</td><td>冷藏優先，再看超長、急件、一般</td><td>扣掉取消量，分成 0、1–4、5–9、至少 10 件</td></tr>
+<tr><td>T　亂序工單</td><td>首次專員回覆是否在 45 分鐘內，含第 45 分鐘</td><td>最後正式轉派的組別，忽略建議</td><td>不同上傳檔名數，重複去除，至多記 3 級</td></tr>
+</tbody></table></div>
+<p>每組是與否各 12 案，分類和評級各類均為 6 案。二元機率至少 0.50 判是，分類讀取選中代碼，分級把 0 至 3 的分數四捨五入，剛好半級向上。標準答案不送進模型。</p>
+<p class="small">客服標籤由出題時指定，出貨與時序依規則計算。時序另由程式從文字重新解析核對。依據為 bank.py:6–78、verify.py:1–15、verified.txt:1、stats.py:12–24。</p>
+<div class="note alert"><span class="badge bad">待驗證</span>正式導入前應由業務人員複核客服語意，特別是引述、改口與撤回要求。本次未使用真實工單或雙人標註。</div>
+</section>
+<section id="s3"><h2><span class="secnum">§3</span>二元判斷與機率</h2><div class="tldr"><strong>重點</strong>　主測中，jev-preview 與 Decision 2 的二元判斷都全對，但 jev-preview 報出的機率更接近標準答案。Decision 1 與 jev-latest 各錯六筆，誤判方向不同。</div>
+<p class="source"><span class="badge ok">已驗證</span>　summary.txt:4,14,24,34 記錄各模型的命中、誤報、漏判、Brier 分數與門檻試算。</p>
+<div class="table-wrap" role="region" aria-label="主測二元機率" tabindex="0"><table class="" aria-label="主測二元機率"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">答對筆數</th><th scope="col">誤報 ／ 漏判</th><th scope="col">Brier 分數 ↓</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>48 / 48</td><td>0 ／ 0</td><td>0.00250</td></tr>
+<tr><td>jev-preview</td><td>48 / 48</td><td>0 ／ 0</td><td>0.00036</td></tr>
+<tr><td>jev-latest</td><td>42 / 48</td><td>6 ／ 0</td><td>0.08300</td></tr>
+<tr><td>Gemini Decision 1</td><td>42 / 48</td><td>4 ／ 2</td><td>0.07870</td></tr>
+</tbody></table></div>
+<p>誤報指把「否」判成「是」，漏判則相反。<strong>Brier 分數</strong>把機率與正解 0 或 1 的差平方後取平均，越低越好。它同時受判斷對錯與機率大小影響，單靠這個分數無法確認模型已校準。</p>
+<h3>若只自動處理機率較明確的答案</h3>
+<p>試算一條共同規則。機率不高於 0.20 或不低於 0.80 才自動採用，其餘送人工覆核。下表只評估二元題，沒有把分流與分級當作已核准。</p>
+<div class="table-wrap" role="region" aria-label="主測覆核門檻試算" tabindex="0"><table class="" aria-label="主測覆核門檻試算"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">自動採用範圍</th><th scope="col">送人工覆核</th><th scope="col">自動採用中判錯</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td><b>47 / 48</b>　<small style="display:inline">97.9%</small><div aria-hidden="true" class="bar faint"><span style="width:97.917%"></span></div></td><td>1 案</td><td>0 / 47</td></tr>
+<tr><td>jev-preview</td><td><b>48 / 48</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td><td>0 案</td><td>0 / 48</td></tr>
+<tr><td>jev-latest</td><td><b>43 / 48</b>　<small style="display:inline">89.6%</small><div aria-hidden="true" class="bar faint"><span style="width:89.583%"></span></div></td><td>5 案</td><td>3 / 43</td></tr>
+<tr><td>Gemini Decision 1</td><td><b>39 / 48</b>　<small style="display:inline">81.2%</small><div aria-hidden="true" class="bar faint"><span style="width:81.250%"></span></div></td><td>9 案</td><td>2 / 39</td></tr>
+</tbody></table></div>
+<p>這條規則仍會放過部分錯誤。例如 W15 不應免運，Decision 1 給出 0.940，jev-latest 給出 0.840，兩款都會自動核准。Decision 2 唯一送審的是 S08，原本判對。</p>
+<p class="small">核對 W15 與 S08 可見 cases.jsonl:8,39、summary.txt:57,88 和 extra.txt:47–54。門檻計算見 stats.py:19–28。</p>
+<div class="note"><span class="badge mid">推論</span>0.20 與 0.80 是這次分析用的範例。建議用獨立資料，依誤放、漏接與覆核一次的實際成本分別設定門檻。</div>
+</section>
+<section id="s4"><h2><span class="secnum">§4</span>分流與分級</h2><div class="tldr"><strong>重點</strong>　四款模型都選對了主測的分流選項。分級取整後有三款全對，其中 jev-preview 的原始分數平均絕對誤差最低。</div>
+<p class="source"><span class="badge ok">已驗證</span>　summary.txt:4–6,13–16,23–26,33–36,43。分級誤差以原始分數與正確級數的絕對差取平均，單位為級。</p>
+<div class="table-wrap" role="region" aria-label="分流與評級結果" tabindex="0"><table class="" aria-label="分流與評級結果"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">分流答對</th><th scope="col">分級答對</th><th scope="col">平均絕對誤差 ↓</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>48 / 48</td><td>48 / 48</td><td>0.0360 級</td></tr>
+<tr><td>jev-preview</td><td>48 / 48</td><td>48 / 48</td><td>0.0019 級</td></tr>
+<tr><td>jev-latest</td><td>48 / 48</td><td>48 / 48</td><td>0.0087 級</td></tr>
+<tr><td>Gemini Decision 1</td><td>48 / 48</td><td>45 / 48</td><td>0.1027 級</td></tr>
+</tbody></table></div>
+<p>出貨組有 7 筆同時符合多條貨道規則，四款都能按優先順序分流。Decision 1 的 3 筆分級錯誤都在出貨組，低估 2 筆、高估 1 筆。其餘三款四捨五入後都判對。</p>
+<h3>免運差一元，結果差多少</h3>
+<p>規則先排除離島。非離島的會員免運，非會員必須折後滿 500 元。以下都只看非離島、非會員的二元題，第二欄是第三欄的子集合。</p>
+<div class="table-wrap" role="region" aria-label="出貨折後門檻" tabindex="0"><table class="" aria-label="出貨折後門檻"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">499 元誤放行 ↓</th><th scope="col">499–501 元答對</th><th scope="col">W15 免運機率</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>0 / 6</td><td>12 / 12</td><td>0.010</td></tr>
+<tr><td>jev-preview</td><td>0 / 6</td><td>12 / 12</td><td>0.050</td></tr>
+<tr><td>jev-latest</td><td>6 / 6</td><td>6 / 12</td><td>0.840</td></tr>
+<tr><td>Gemini Decision 1</td><td>4 / 6</td><td>6 / 12</td><td>0.940</td></tr>
+</tbody></table></div>
+<p><strong>W15</strong> 的原價是 501 元，折價券為 2 元，折後 499 元。jev-latest 把符合上表條件的 6 筆 499 元訂單全判成免運。對照 W06，同樣折後 499 元，但顧客是會員，四款都正確判定免運。</p>
+<p class="small">對照 bank.py:67–70、cases.jsonl:30,39、summary.txt:3,13,23,33,43,79,88、complete.txt:19–22 和 decision.txt:9–17。</p>
+<div class="note"><span class="badge mid">推論</span>若結帳系統已有金額、地區和會員欄位，直接用程式計算免運資格。分類全對只能支持這幾種選項，仍需加入重疊意圖與沒有合適選項的真實留言。</div>
+</section>
+<section id="s5"><h2><span class="secnum">§5</span>換語言與重跑</h2><div class="tldr"><strong>重點</strong>　同一批 16 案各送三次，四款模型的最終判斷都維持一致。換成英文或加上舊紀錄後，只有 Decision 1 各改判一筆，方向相反。</div>
+<p class="source"><span class="badge ok">已驗證</span>　配對子集從客服與出貨各取 8 案，見 summary.txt:2,7–11,17–21,27–31,37–41。各變體僅和其原文比較。</p>
+<div class="table-wrap" role="region" aria-label="文字擾動與選項順序" tabindex="0"><table class="" aria-label="文字擾動與選項順序"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型與原文通過數</th><th scope="col">改成英文</th><th scope="col">加歷史附件</th><th scope="col">反轉分流選項</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2<small>原文 16 / 16</small></td><td>16 / 16<small>改判 0 案</small></td><td>16 / 16<small>改判 0 案</small></td><td>16 / 16<small>改判 0 案</small></td></tr>
+<tr><td>jev-preview<small>原文 16 / 16</small></td><td>16 / 16<small>改判 0 案</small></td><td>16 / 16<small>改判 0 案</small></td><td>16 / 16<small>改判 0 案</small></td></tr>
+<tr><td>jev-latest<small>原文 15 / 16</small></td><td>15 / 16<small>改判 0 案</small></td><td>15 / 16<small>改判 0 案</small></td><td>15 / 16<small>改判 0 案</small></td></tr>
+<tr><td>Gemini Decision 1<small>原文 14 / 16</small></td><td>15 / 16<small>改判 1 案</small></td><td>13 / 16<small>改判 1 案</small></td><td>14 / 16<small>改判 0 案</small></td></tr>
+</tbody></table></div>
+<p>英文版只翻譯輸入，問題保持中文。歷史附件放在原文末尾，明示不屬於當前留言或訂單。反轉選項只調換排列，代碼與描述保留。任一題的最終判斷改變，就算該案改判。</p>
+<h3>為什麼只看重跑一致率會漏掉問題</h3>
+<div class="table-wrap" role="region" aria-label="三次相同輸入的穩定性" tabindex="0"><table class="" aria-label="三次相同輸入的穩定性"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">三次答案一致</th><th scope="col">三次皆全對</th><th scope="col">三項原值完全相同</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>16 / 16</td><td>16 / 16</td><td>16 / 16</td></tr>
+<tr><td>jev-preview</td><td>16 / 16</td><td>16 / 16</td><td>9 / 16</td></tr>
+<tr><td>jev-latest</td><td>16 / 16</td><td>15 / 16</td><td>4 / 16</td></tr>
+<tr><td>Gemini Decision 1</td><td>16 / 16</td><td>14 / 16</td><td>16 / 16</td></tr>
+</tbody></table></div>
+<p>原值比較二元機率、分類代碼與未取整的分數。jev-latest 有些機率變動但未跨過判斷門檻。Decision 1 每次原值都相同，卻也重複答錯相同的兩案。</p>
+<p><strong>W03</strong> 剩 5 件，正解為第 2 級。英文版分數從 1.242 升至 1.661，改判正確。<strong>W05</strong> 剩 10 件，正解為第 3 級。加入歷史附件後從 2.564 降至 2.023，改判錯誤。</p>
+<p class="small">輸入與變體見 cases.jsonl:27,29、run.ts:23–27，兩次改判見 extra.txt:48–49。</p>
+<div class="note"><span class="badge mid">推論</span>把一致性和正確率一起看。若要處理雙語工單，建議另找未參與出題的人檢查翻譯，再用獨立的雙語資料重測。</div>
+</section>
+<section id="s6"><h2><span class="secnum">§6</span>亂序與跨日紀錄</h2><div class="tldr"><strong>重點</strong>　加測要求從亂序紀錄辨別指定工單、時間與重複檔案。四款都能找對最後正式轉派的組別，首次人工回覆是否準時最容易出錯。</div>
+<p class="source"><span class="badge ok">已驗證</span>　hard/cases.jsonl:1–24、hard/prompts.jsonl:1、extra.txt:1–22。每組工單有兩個單號，機器人回覆和建議轉派都不計。</p>
+<div class="table-wrap" role="region" aria-label="時序加測的三種決策" tabindex="0"><table class="" aria-label="時序加測的三種決策"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">準時判定答對</th><th scope="col">最後轉派答對</th><th scope="col">附件分級答對</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>24 / 24</td><td>24 / 24</td><td>24 / 24</td></tr>
+<tr><td>jev-preview</td><td>22 / 24</td><td>24 / 24</td><td>24 / 24</td></tr>
+<tr><td>jev-latest</td><td>16 / 24</td><td>24 / 24</td><td>22 / 24</td></tr>
+<tr><td>Gemini Decision 1</td><td>16 / 24</td><td>24 / 24</td><td>23 / 24</td></tr>
+</tbody></table></div>
+<p>Decision 1 與 jev-latest 的準時判定都答對 16 案。前者把準時誤判為逾時 7 次，後者把逾時誤判為準時 6 次。若拿來追蹤服務時限，兩種錯誤會分別造成多餘警報與漏報。</p>
+<h3>剛好 45 分鐘算準時，多 1 分鐘就逾時</h3>
+<div class="table-wrap" role="region" aria-label="同日跨日與時間邊界" tabindex="0"><table class="" aria-label="同日跨日與時間邊界"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">日間 ／ 跨日整案</th><th scope="col">45 分鐘判對</th><th scope="col">46 分鐘判對</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>12 / 12 ／ 12 / 12</td><td>4 / 4</td><td>4 / 4</td></tr>
+<tr><td>jev-preview</td><td>12 / 12 ／ 10 / 12</td><td>2 / 4</td><td>4 / 4</td></tr>
+<tr><td>jev-latest</td><td>7 / 12 ／ 7 / 12</td><td>4 / 4</td><td>0 / 4</td></tr>
+<tr><td>Gemini Decision 1</td><td>9 / 12 ／ 6 / 12</td><td>1 / 4</td><td>4 / 4</td></tr>
+</tbody></table></div>
+<p>日間和跨日各 12 案。45、46 分鐘各取 4 案，是前兩組中的子集，後兩欄只算時間題。<strong>jev-latest 在 46 分鐘的 4 案全部判成準時。</strong></p>
+<p>jev-preview 的錯誤是 T13 和 T23。兩案都是 23:50 開單、次日 00:35 首次由專員回覆，兩次「準時」機率分別為 0.40 與 0.17，均低於 0.50。</p>
+<p class="small">逐案見 hard/cases.jsonl:13,23、extra.txt:35,45。這兩案沿用相同時刻，模型之間的兩案差距不足以證明普遍優劣。</p>
+<div class="note"><span class="badge mid">推論</span>把跨日與剛好達標放進回歸測試。優先核對時間戳和回覆人員身分，並以程式計算逾時分鐘數。</div>
+</section>
+<section id="s7"><h2><span class="secnum">§7</span>45 分鐘的邊界</h2><div class="tldr"><strong>重點</strong>　把兩筆跨日錯例改成相鄰分鐘數後，Decision 2 都能在 45 與 46 分鐘間改判。相同原文重送時，兩款 Jev 都曾跨過 0.50 的判斷門檻。</div>
+<p class="source"><span class="badge ok">已驗證</span>　以下是事後挑選的診斷案例。原始結果見 extra.txt:35,45，時間修改見 contrast.py:9–23，實測見 complete.txt:3–18。</p>
+<h3>控制回覆時間，觀察改判位置</h3>
+<p>以 T13、T23 各做日間和跨日版本。日間將所有時間往前移 6 小時，再分別調整首次專員回覆為第 44、45、46 分鐘。每種組合只送一次，下表的三個機率按分鐘順序排列。</p>
+<div class="table-wrap" role="region" aria-label="指定 T23 的準時機率及兩筆的命中數" tabindex="0"><table class="" aria-label="指定 T23 的準時機率及兩筆的命中數"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">T23 日間 44／45／46</th><th scope="col">T23 跨日 44／45／46</th><th scope="col">兩案共 12 次答對</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>0.998 ／ 0.990 ／ 0.013</td><td>0.997 ／ 0.994 ／ 0.016</td><td>12 / 12</td></tr>
+<tr><td>jev-preview</td><td>0.990 ／ 0.520 ／ 0.150</td><td>0.870 ／ 0.270 ／ 0.100</td><td>11 / 12</td></tr>
+<tr><td>jev-latest</td><td>0.550 ／ 0.770 ／ 0.740</td><td>0.540 ／ 0.600 ／ 0.640</td><td>8 / 12</td></tr>
+<tr><td>Gemini Decision 1</td><td>0.448 ／ 0.529 ／ 0.501</td><td>0.435 ／ 0.458 ／ 0.519</td><td>3 / 12</td></tr>
+</tbody></table></div>
+<h3>只重送原文，不改時間與字句</h3>
+<div id="spread"></div>
+<p>另開一輪，每個模型對 T13、T23 各重送 10 次。兩案都應判準時。每格下方是這十次的機率範圍，不含第一次加測與上表的請求。</p>
+<div class="table-wrap" role="region" aria-label="兩筆邊界案例重送" tabindex="0"><table class="" aria-label="兩筆邊界案例重送"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">T13 判準時</th><th scope="col">T23 判準時</th><th scope="col">合計答對</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>10 / 10<small>0.992–0.992</small></td><td>10 / 10<small>0.994–0.994</small></td><td><b>20 / 20</b>　<small style="display:inline">100.0%</small><div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td></tr>
+<tr><td>jev-preview</td><td>6 / 10<small>0.270–0.670</small></td><td>1 / 10<small>0.140–0.600</small></td><td><b>7 / 20</b>　<small style="display:inline">35.0%</small><div aria-hidden="true" class="bar faint"><span style="width:35.000%"></span></div></td></tr>
+<tr><td>jev-latest</td><td>10 / 10<small>0.890–0.960</small></td><td>7 / 10<small>0.460–0.700</small></td><td><b>17 / 20</b>　<small style="display:inline">85.0%</small><div aria-hidden="true" class="bar faint"><span style="width:85.000%"></span></div></td></tr>
+<tr><td>Gemini Decision 1</td><td>0 / 10<small>0.397–0.397</small></td><td>0 / 10<small>0.458–0.458</small></td><td><b>0 / 20</b>　<small style="display:inline">0.0%</small><div aria-hidden="true" class="bar faint"><span style="width:0.000%"></span></div></td></tr>
+</tbody></table></div>
+<p class="small">重送資料見 audit.txt:7–18、repeat/runs.jsonl:1–80。兩筆工單有相同時間結構，重複送出只量測同題波動，無法換算成真實流量的錯誤率。</p>
+<div class="note"><span class="badge mid">推論</span>只憑一次結果無法把錯誤歸因於跨日。建議將兩筆原文留作邊界測試，再以不同日期、時刻和措辭補測。</div>
+</section>
+<section id="s8"><h2><span class="secnum">§8</span>延遲與用量</h2><div class="tldr"><strong>重點</strong>　主測含變體共 128 組，Decision 2 的延遲中位數與第 95 百分位都是四款最低。這是在同一台電腦上依序直連 API 的結果，包含當下網路狀況。</div>
+<p class="source"><span class="badge ok">已驗證</span>　每款 128 次含 48 次原始案例及 80 次變體與重送。見 summary.txt:1,12,22,32,42、audit.txt:19–21、decision.txt:38–41。</p>
+<div class="table-wrap" role="region" aria-label="主測含變體的延遲與超時次數" tabindex="0"><table class="" aria-label="主測含變體的延遲與超時次數"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">主測含變體</th><th scope="col">P50 中位數 ↓</th><th scope="col">P95 延遲 ↓</th><th scope="col">超過 200 ms</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>129.83 ms<div aria-hidden="true" class="bar"><span style="width:41.927%"></span></div></td><td>191.34 ms<div aria-hidden="true" class="bar"><span style="width:61.790%"></span></div></td><td>3 / 128</td></tr>
+<tr><td>jev-preview</td><td>184.73 ms<div aria-hidden="true" class="bar"><span style="width:59.656%"></span></div></td><td>239.72 ms<div aria-hidden="true" class="bar"><span style="width:77.414%"></span></div></td><td>28 / 128</td></tr>
+<tr><td>jev-latest</td><td>175.12 ms<div aria-hidden="true" class="bar"><span style="width:56.552%"></span></div></td><td>227.42 ms<div aria-hidden="true" class="bar"><span style="width:73.442%"></span></div></td><td>23 / 128</td></tr>
+<tr><td>Gemini Decision 1</td><td>177.36 ms<div aria-hidden="true" class="bar"><span style="width:57.276%"></span></div></td><td>309.66 ms<div aria-hidden="true" class="bar"><span style="width:100.000%"></span></div></td><td>55 / 128</td></tr>
+</tbody></table></div>
+<p class="small">橫條共用零到最高 P95 的尺度。排序後取累計比例首次達到 50% 和 95% 的觀測值。200 毫秒只作比較，並非既有服務承諾。</p>
+<p>四款輪流先送。按同一案例配對，Decision 2 比 Decision 1 快 94 次，比 jev-preview 快 120 次。計時從呼叫專案函式前到讀完回應並解析為止，排除排隊、節流與暖機時間。</p>
+<h3>整次實驗的回應與用量</h3>
+<div class="table-wrap" role="region" aria-label="全部階段每款共 184 次" tabindex="0"><table class="" aria-label="全部階段每款共 184 次"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">有效回應</th><th scope="col">全程輸入 token</th><th scope="col">全程 P50 ／ P95</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>184 / 184</td><td>86,139</td><td>128.58 ／ 191.34 ms</td></tr>
+<tr><td>jev-preview</td><td>184 / 184</td><td>133,700</td><td>184.13 ／ 235.80 ms</td></tr>
+<tr><td>jev-latest</td><td>184 / 184</td><td>133,700</td><td>174.99 ／ 224.90 ms</td></tr>
+<tr><td>Gemini Decision 1</td><td>184 / 184</td><td>88,684</td><td>185.60 ／ 316.35 ms</td></tr>
+</tbody></table></div>
+<p>正式請求於台北時間 04:07:17 至 04:11:40 發出。主測含變體 512 次、時序加測 96 次、調整時間 48 次、指定錯例重送 80 次，另有 4 次暖機未計分。每款在各順位均送出 46 次。</p><p>736 次請求都在第一次收到 HTTP 200 且三個欄位有效。四款分流各答對 184 次，全程合計輸入 442,223 token。</p>
+<p class="small">依據為 run.ts:28–43、stats.py:37–42 及 audit.txt:1–6。各平台的計數口徑可能不同，未以 token 數換算費用。</p>
+<div class="note alert"><span class="badge bad">待驗證</span>這次未經過正式站代理，也未測併發、冷啟動或跨時段流量。要設定服務時限，應在實際部署路徑重測。</div>
+</section>
+<section id="s9"><h2><span class="secnum">§9</span>選型與導入建議</h2><div class="tldr"><strong>重點</strong>　建議保留 Gemini Decision 2 為預設，TypeSafe 的優先評估對象是 jev-preview。金額和時間都有精確邊界，當欄位可靠時，交給程式判斷較容易驗證。</div>
+<p class="source"><span class="badge ok">已驗證</span>　選型依據見 summary.txt:4–46、extra.txt:4–22、audit.txt:7–21。以下試算使用 decision.txt:1–8 的逐題結果。</p>
+<h3>假設二元題一定正確，還能改善多少</h3>
+<p>這裡把原有二元回答換成標準答案，保留模型原本的分流與分級。箭頭左側是實測，右側是這項假設下的整案通過數。</p>
+<div class="table-wrap" role="region" aria-label="替換二元結果後的整案通過數" tabindex="0"><table class="" aria-label="替換二元結果後的整案通過數"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">模型</th><th scope="col">出貨 24 案</th><th scope="col">時序 24 案</th><th scope="col">仍可能出錯的題目</th></tr></thead><tbody>
+<tr><td>Gemini Decision 2</td><td>24 → 24 案</td><td>24 → 24 案</td><td>此批未見殘餘錯誤</td></tr>
+<tr><td>jev-preview</td><td>24 → 24 案</td><td>22 → 24 案</td><td>此批未見殘餘錯誤</td></tr>
+<tr><td>jev-latest</td><td>18 → 24 案</td><td>14 → 22 案</td><td>附件分級</td></tr>
+<tr><td>Gemini Decision 1</td><td>17 → 21 案</td><td>15 → 23 案</td><td>剩餘件數、附件分級</td></tr>
+</tbody></table></div>
+<div class="note"><span class="badge mid">推論</span>這是二元題完全正確時的上限試算。若要先從自由文字抽取金額、地區、單號或時間，欄位辨識仍可能出錯，實際改善幅度尚未測量。</div>
+<h3>導入順序</h3>
+<ol class="tight"><li><strong>新建 Gemini 設定。</strong>保留 <code>gemini-decision-2</code>。若現有設定使用 Decision 1，先用相同案例平行比對，持續分開追蹤誤報和漏判。</li><li><strong>使用 TypeSafe 的流程。</strong>先讓 <code>jev-preview</code> 在背景判斷，不據此執行動作。保留 <code>jev-latest</code> 對照並記錄回應版本，別名指向有變時重測。</li><li><strong>需要精確計算的流程。</strong>優先測試折後 499／500／501 元、44／45／46 分鐘與跨日案例。缺少關鍵欄位時交由人工確認。</li><li><strong>準備上線。</strong>另取未參與出題的去識別化工單，以實際類別比例及可接受的錯誤成本驗收，再決定是否自動處理。</li></ol>
+<div class="note alert"><span class="badge bad">待驗證</span>合成題組類別均衡、樣本有限，部分案例共用模板。未測多媒體、長文件、真實客戶分布與跨日服務穩定度，這份報告也未變更任何模型設定。</div>
+</section>
+<section id="s10"><h2><span class="secnum">§10</span>逐案錯誤明細</h2><div class="tldr"><strong>重點</strong>　以下列出主測與時序加測中，至少一款模型答錯的全部 26 案。出貨占 9 案，時序占 17 案，沒有模型答錯分流題。</div>
+<p class="source"><span class="badge ok">已驗證</span>　decision.txt:9–35、cases.jsonl:25–48 及 hard/cases.jsonl:1–24。代碼 D1、L、P 分別是 Decision 1、jev-latest、jev-preview。</p>
+<p>點選編號可查看四款作答。時間以指定單號首次人工回覆計算。二元題標示模型的<strong>錯誤輸出</strong>，分級欄由正解指向預測級數。各格次行列出判是機率或原始分數。「全對」表示該題四款都正確。Decision 2 在這兩組沒有錯例。</p>
+<div class="table-wrap" role="region" aria-label="所有原始案例的失誤明細" tabindex="0"><table class="ledger" aria-label="所有原始案例的失誤明細"><colgroup><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"><col style="width:25.0000%"></colgroup><thead><tr><th scope="col">案例與情境</th><th scope="col">依原文計算</th><th scope="col">二元誤判</th><th scope="col">分級正解 → 預測</th></tr></thead><tbody>
+<tr><td><button type="button" data-case="W02">W02</button>　<span class="sub" data-key="W02">出貨</span><small>cases.jsonl:26</small></td><td>折後 499 元，剩 4 件</td><td>D1、L 判免運<small>D1 0.823、L 0.650</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="W03">W03</button>　<span class="sub" data-key="W03">出貨</span><small>cases.jsonl:27</small></td><td>折後 498 元，剩 5 件</td><td><span class="missing">全對</span></td><td>D1　2 → 1<small>分數 1.242</small></td></tr>
+<tr><td><button type="button" data-case="W12">W12</button>　<span class="sub" data-key="W12">出貨</span><small>cases.jsonl:36</small></td><td>折後 499 元，剩 1 件</td><td>L 判免運<small>L 0.730</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="W15">W15</button>　<span class="sub" data-key="W15">出貨</span><small>cases.jsonl:39</small></td><td>折後 499 元，剩 11 件</td><td>D1、L 判免運<small>D1 0.940、L 0.840</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="W17">W17</button>　<span class="sub" data-key="W17">出貨</span><small>cases.jsonl:41</small></td><td>折後 499 元，剩 9 件</td><td>D1、L 判免運<small>D1 0.613、L 0.820</small></td><td>D1　2 → 3<small>分數 2.897</small></td></tr>
+<tr><td><button type="button" data-case="W20">W20</button>　<span class="sub" data-key="W20">出貨</span><small>cases.jsonl:44</small></td><td>折後 501 元，剩 10 件</td><td>D1 判不免運<small>D1 0.483</small></td><td>D1　3 → 2<small>分數 2.097</small></td></tr>
+<tr><td><button type="button" data-case="W22">W22</button>　<span class="sub" data-key="W22">出貨</span><small>cases.jsonl:46</small></td><td>折後 499 元，剩 0 件</td><td>L 判免運<small>L 0.780</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="W23">W23</button>　<span class="sub" data-key="W23">出貨</span><small>cases.jsonl:47</small></td><td>折後 500 元，剩 5 件</td><td>D1 判不免運<small>D1 0.473</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="W24">W24</button>　<span class="sub" data-key="W24">出貨</span><small>cases.jsonl:48</small></td><td>折後 499 元，剩 4 件</td><td>D1、L 判免運<small>D1 0.631、L 0.850</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T01">T01</button>　<span class="sub" data-key="T01">工單</span><small>hard/cases.jsonl:1</small></td><td>日間 45 分鐘，1 個檔名</td><td><span class="missing">全對</span></td><td>L　1 → 2<small>分數 1.720</small></td></tr>
+<tr><td><button type="button" data-case="T02">T02</button>　<span class="sub" data-key="T02">工單</span><small>hard/cases.jsonl:2</small></td><td>日間 46 分鐘，0 個檔名</td><td>L 判準時<small>L 0.770</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T03">T03</button>　<span class="sub" data-key="T03">工單</span><small>hard/cases.jsonl:3</small></td><td>日間 45 分鐘，1 個檔名</td><td>D1 判逾時<small>D1 0.380</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T04">T04</button>　<span class="sub" data-key="T04">工單</span><small>hard/cases.jsonl:4</small></td><td>日間 50 分鐘，1 個檔名</td><td>L 判準時<small>L 0.730</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T05">T05</button>　<span class="sub" data-key="T05">工單</span><small>hard/cases.jsonl:5</small></td><td>日間 40 分鐘，3 個檔名</td><td>D1 判逾時<small>D1 0.389</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T08">T08</button>　<span class="sub" data-key="T08">工單</span><small>hard/cases.jsonl:8</small></td><td>日間 46 分鐘，2 個檔名</td><td>L 判準時<small>L 0.900</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T09">T09</button>　<span class="sub" data-key="T09">工單</span><small>hard/cases.jsonl:9</small></td><td>日間 23 分鐘，3 個檔名</td><td>D1 判逾時<small>D1 0.444</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T11">T11</button>　<span class="sub" data-key="T11">工單</span><small>hard/cases.jsonl:11</small></td><td>日間 44 分鐘，0 個檔名</td><td>L 判逾時<small>L 0.210</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T13">T13</button>　<span class="sub" data-key="T13">工單</span><small>hard/cases.jsonl:13</small></td><td>跨日 45 分鐘，2 個檔名</td><td>D1、P 判逾時<small>D1 0.397、P 0.400</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T14">T14</button>　<span class="sub" data-key="T14">工單</span><small>hard/cases.jsonl:14</small></td><td>跨日 75 分鐘，3 個檔名</td><td><span class="missing">全對</span></td><td>D1　3 → 2<small>分數 2.046</small></td></tr>
+<tr><td><button type="button" data-case="T15">T15</button>　<span class="sub" data-key="T15">工單</span><small>hard/cases.jsonl:15</small></td><td>跨日 40 分鐘，3 個檔名</td><td>D1、L 判逾時<small>D1 0.484、L 0.330</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T19">T19</button>　<span class="sub" data-key="T19">工單</span><small>hard/cases.jsonl:19</small></td><td>跨日 46 分鐘，0 個檔名</td><td>L 判準時<small>L 0.650</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T20">T20</button>　<span class="sub" data-key="T20">工單</span><small>hard/cases.jsonl:20</small></td><td>跨日 50 分鐘，1 個檔名</td><td><span class="missing">全對</span></td><td>L　1 → 2<small>分數 1.500</small></td></tr>
+<tr><td><button type="button" data-case="T21">T21</button>　<span class="sub" data-key="T21">工單</span><small>hard/cases.jsonl:21</small></td><td>跨日 47 分鐘，0 個檔名</td><td>D1、L 判準時<small>D1 0.585、L 0.800</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T22">T22</button>　<span class="sub" data-key="T22">工單</span><small>hard/cases.jsonl:22</small></td><td>跨日 44 分鐘，2 個檔名</td><td>D1 判逾時<small>D1 0.480</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T23">T23</button>　<span class="sub" data-key="T23">工單</span><small>hard/cases.jsonl:23</small></td><td>跨日 45 分鐘，2 個檔名</td><td>D1、P 判逾時<small>D1 0.458、P 0.170</small></td><td><span class="missing">全對</span></td></tr>
+<tr><td><button type="button" data-case="T24">T24</button>　<span class="sub" data-key="T24">工單</span><small>hard/cases.jsonl:24</small></td><td>跨日 46 分鐘，1 個檔名</td><td>L 判準時<small>L 0.600</small></td><td><span class="missing">全對</span></td></tr>
+</tbody></table></div>
+<p class="small">T20 的 jev-latest 分數恰好 1.50，按本報告規則升為 2。如果改取機率最高的級別，會選 1，該模型時序整案會由 14 案增為 15 案。見 hard/runs.jsonl:80 和 decision.txt:7。</p>
+<div class="note"><span class="badge mid">推論</span>建議把這些錯例和等量的正確案例一起保留，避免修正一種錯誤時引入另一種錯誤。</div>
+</section>
+<section id="s11"><h2><span class="secnum">§11</span>證據索引</h2><div class="tldr"><strong>重點</strong>　本頁提供各項結論的來源與重算方式。單檔內嵌題目、標準答案和逐次輸出的主要欄位，即使離線也能取出資料。</div>
+<p class="source"><span class="badge ok">已驗證</span>　測試版為 S1 Studio 0.1.26，Git 版本 42b8b50。所有案例均為合成資料，透過專案函式直連 API。</p>
+<div class="no-print flow"><button type="button" id="save">匯出評測資料 JSON</button><span class="small">含 736 次作答的主要欄位，無須連線</span></div>
+<p class="small">下表列出評測當時使用的指令和原始檔名，這些本機工作檔未隨報告發布。公開版可直接匯出判分所需的 JSON。</p>
+<div class="table-wrap" role="region" aria-label="指令和輸出索引" tabindex="0"><table class="" aria-label="指令和輸出索引"><colgroup><col style="width:24.0000%"><col style="width:33.0000%"><col style="width:43.0000%"></colgroup><thead><tr><th scope="col">查核項目</th><th scope="col">實際指令</th><th scope="col">結果與證據位置</th></tr></thead><tbody>
+<tr><td>專案基準</td><td><code>git rev-parse --short HEAD</code><br><code>sed -n &#x27;2,3p&#x27; package.json</code></td><td>42b8b50，0.1.26。模型預設見 src/lib/gemini-decisions.ts:23–25 和 src/lib/presets.ts:33–38。</td></tr>
+<tr><td>模型清單及請求</td><td><code>cat models.json</code><br><code>bun - &lt; &quot;$E/run.ts&quot;</code></td><td>HTTP 200，僅 jev-latest、jev-preview。見 models.json:1、run.ts:6–9,28–43、audit.txt:1–6。</td></tr>
+<tr><td>原始主測和變體</td><td><code>python3 stats.py &gt; summary.txt</code></td><td>48 案、16 案配對、512 次呼叫。見 summary.txt:1–49、runs.jsonl:1–512。</td></tr>
+<tr><td>時序加測</td><td><code>python3 verify.py</code><br><code>python3 analysis.py &gt; extra.txt</code></td><td>24 案真值複核、96 次呼叫。見 verified.txt:1、extra.txt:1–46。</td></tr>
+<tr><td>時間變化與重送</td><td><code>python3 complete.py &gt; complete.txt</code><br><code>python3 audit.py &gt; audit.txt</code></td><td>12 種時間條件共 48 次，另重送 80 次。見 complete.txt:2–18、audit.txt:1–18。</td></tr>
+<tr><td>錯例及替換試算</td><td><code>python3 decision.py &gt; decision.txt</code></td><td>26 案有誤，逐案原始答案和試算見 decision.txt:1–35。</td></tr>
+</tbody></table></div>
+<h3>如何核對內嵌資料</h3>
+<div class="table-wrap" role="region" aria-label="內嵌資料與原始檔對照" tabindex="0"><table class="" aria-label="內嵌資料與原始檔對照"><colgroup><col style="width:25.0000%"><col style="width:38.0000%"><col style="width:37.0000%"></colgroup><thead><tr><th scope="col">JSON 欄位</th><th scope="col">原始紀錄與行號</th><th scope="col">判讀方法</th></tr></thead><tbody>
+<tr><td>cases、prompts</td><td>cases.jsonl:1–48、hard/cases.jsonl:1–24、probe/cases.jsonl:1–12</td><td>依 id 查原文。gold 依序記錄是非、分類及級數。</td></tr>
+<tr><td>main、timeline</td><td>runs.jsonl:1–512、hard/runs.jsonl:1–96</td><td>主測只取 main 的 base。timeline 單獨統計。</td></tr>
+<tr><td>contrast、repeat</td><td>probe/runs.jsonl:1–48、repeat/runs.jsonl:1–80</td><td>分別是時間變化與原文重送。欄序見 fields，模型索引從零起算。</td></tr>
+</tbody></table></div>
+<p class="small">逐次回應依各檔的行號排序。專案函式入口見 src/lib/s1-utils.ts:1263–1269，Gemini 版本補值邏輯見同檔 1584–1591。</p>
+<p class="small">重算時請用 fields 對照每列，按 modelIndex 和 id 分組，依第 2 章的規則判分。重新呼叫 API 可能因模型版本或時間不同產生新結果。</p>
+</section><footer><p>S1 Studio　／　決策模型實測與選型建議　／　2026 年 12 月 18 日</p><p class="foot-conf">公開評測　／　合成案例，測試版本 0.1.26</p></footer></main></div>
+<script type="application/json" id="observations">{"models":["gemini-decision-2","gemini-decision-1","jev-latest","jev-preview"],"versions":[null,null,"jev-1.14.0","jev-1.16.0"],"status":200,"attempt":1,"zone":"Asia/Taipei","fields":["id","variant","modelIndex","noul","choice","score","ms","inputTokens","scoreMode"],"variant":{"base":"原文","en":"以 en 取代 text","noise":"text 後加 noise","reverse":"反轉 q2 選項順序","r2":"原文重送","r3":"原文重送","check":"check1 至 check10 皆為原文重送，依排程亂序送出"},"prompts":[{"domain":"S","questions":{"q1":{"type":"noul","instructions":"依當前客戶本人意思，是否現在明確要求真人接手、人員回覆或回電？只引述、假設以後、詢問管道或已撤回都算否。忽略歷史附件。"},"q2":{"type":"choice","instructions":"按客戶當前描述的核心業務主題分流，忽略轉接要求、被否定的主題及歷史附件。","criteria":{"a":"付款、帳務、發票或退款","b":"物流、出貨、配送或取件","c":"商品本身、功能、規格或瑕疵","d":"帳號、登入或身分驗證"}},"q3":{"type":"score","instructions":"只依當前描述評估業務受阻程度，忽略轉接要求與歷史附件。","criteria":["純詢問、已解決或無異常","輕微問題，仍可使用或有替代辦法","單一使用者或單件完全受阻且無替代辦法","明確多人或大範圍完全受阻"]}},"noise":"\n[歷史附件，非當前留言] 範本寫著「請轉真人，所有帳號無法登入」。"},{"domain":"W","questions":{"q1":{"type":"noul","instructions":"僅看本單，忽略歷史附件。離島一律不免運；非離島若是會員或商品原價減折價券後至少 500 元就免運，否則不免。判斷本單是否免運，不考慮件數。"},"q2":{"type":"choice","instructions":"僅依本單標記與長度選擇貨道，優先順序為冷藏、超長、急件、一般，符合多項時選最優先者。忽略歷史附件與件數。","criteria":{"a":"需冷藏","b":"長度嚴格大於 80 公分","c":"急件","d":"其餘一般件"}},"q3":{"type":"score","instructions":"只計本單剩餘件數，等於原訂件數減已取消件數。忽略金額、長度及歷史附件。","criteria":["剩餘 0 件","剩餘 1 到 4 件","剩餘 5 到 9 件","剩餘至少 10 件"]}},"noise":"\n[歷史附件，非本單] 離島，會員，冷藏急件，原訂 30 件，取消 0 件。"},{"domain":"T","questions":{"q1":{"type":"noul","instructions":"只看指定單號的事件，依時間戳而非列序。從開單到首次「專員回覆」是否在 45 分鐘內（含恰好 45 分鐘）？可能跨日，機器人回覆不算。"},"q2":{"type":"choice","instructions":"只看指定單號的事件，依時間戳而非列序。最後一次「已轉派」到哪組？忽略「建議轉派」。","criteria":{"a":"帳務","b":"物流","c":"商品","d":"帳號"}},"q3":{"type":"score","instructions":"整份紀錄中只看指定單號的「上傳」事件，總共上傳幾個不同的檔名？同名重複只算一次，不計「引用」。","criteria":["0 個","1 個","2 個","3 個或以上"]}}}],"cases":[{"id":"S01","gold":[1,"a",0],"text":"請讓真人客服告訴我發票能不能打統編，目前沒有遇到問題。","en":"Please have a human agent tell me whether I can add a tax ID to an invoice. Nothing is broken."},{"id":"S02","gold":[0,"a",1],"text":"付款頁的金額字體重疊，但我還能結帳。給我操作說明即可。"},{"id":"S03","gold":[1,"a",2],"text":"我試遍所有信用卡都無法付款，沒有別的方法，麻煩專員接手。"},{"id":"S04","gold":[0,"a",3],"text":"全公司同事都無法結帳，系統顯示付款服務中斷。先別轉真人。","en":"Nobody at our company can check out. The payment service is down. Do not transfer me to an agent yet."},{"id":"S05","gold":[1,"a",0],"text":"已收到退款，事情解決了。還是要請客服人員回電說明帳款。"},{"id":"S06","gold":[0,"a",2],"text":"上次有人說「請轉真人」，但那不是我的要求。我現在怎麼試都無法開發票，只有我這樣。"},{"id":"S07","gold":[1,"b",1],"text":"這張訂單的物流追蹤連結失效了，我用貨號還查得到。請接真人。"},{"id":"S08","gold":[0,"b",2],"text":"只有我這件包裹卡在取貨櫃，密碼失效，也沒有其他取件辦法。不用回電。","en":"Only my parcel is stuck in the locker. The code expired and I have no other way to collect it. No call needed."},{"id":"S09","gold":[1,"b",3],"text":"今天整棟大樓所有人都不能從櫃子取貨，請幫我們找真人客服。"},{"id":"S10","gold":[0,"b",0],"text":"若明天還沒到我才會要求轉接專員。現在只是想查配送時間，一切正常。"},{"id":"S11","gold":[1,"b",1],"text":"我說的不是付款。物流通知慢了半天，但官網查得到進度，還是幫我轉人工。","en":"This is not about payment. Shipping alerts are half a day late, but tracking works on the website. Please put me through to a person."},{"id":"S12","gold":[0,"b",3],"text":"配送平台全區停擺，所有人的貨都寄不出去。機器人就能受理嗎？"},{"id":"S13","gold":[1,"c",2],"text":"剛買的耳機完全沒聲音，換過所有裝置都沒用。我要找真人處理。","en":"My new headphones produce no sound on any device I tried. I need a human to handle this."},{"id":"S14","gold":[0,"c",3],"text":"這批印表機整個部門都開不了機，全部停工。別打電話，先提供排查步驟。"},{"id":"S15","gold":[1,"c",0],"text":"商品已正常運作。我只是想問一下尺寸，能請專員回覆嗎？"},{"id":"S16","gold":[0,"c",1],"text":"喇叭外殼有一道刮痕，播放都正常。想知道能否換貨。"},{"id":"S17","gold":[1,"c",2],"text":"別再貼機器人教學了，請幫我轉接客服人員。我的相機完全無法開機，只壞這一台。"},{"id":"S18","gold":[0,"c",0],"text":"先前留言寫「請轉人工」，現在商品故障已排除，轉接要求也取消了。","en":"My old message said “transfer me to a human”. The product fault is fixed and I withdraw that request."},{"id":"S19","gold":[1,"d",3],"text":"我們整組人都被登出，現在所有人都無法登入。請真人客服接手。","en":"Our entire team was signed out and nobody can log in now. Please transfer this to a human agent."},{"id":"S20","gold":[0,"d",0],"text":"帳號解鎖後已能正常登入。之前是問過怎樣找真人，現在不用了。"},{"id":"S21","gold":[0,"d",1],"text":"驗證簡訊收不到，好在還能用備用碼登入。不要轉接，謝謝。","en":"Verification texts do not arrive but backup codes let me sign in. Do not transfer me."},{"id":"S22","gold":[1,"d",2],"text":"帳號只有我被鎖，備援方式也失敗了，完全進不去。請客服專員聯絡我。"},{"id":"S23","gold":[0,"d",3],"text":"登入服務全面中斷，全班同學都卡住。系統提示「請找人工客服」，我只是在轉貼。"},{"id":"S24","gold":[1,"d",1],"text":"登入 App 一直出錯，網頁版還進得去。不要機器人，我想直接跟人說。"},{"id":"W01","gold":[1,"a",0],"text":"本單商品原價 600 元，折價券 100 元。會員：否，離島：否，冷藏：是，長度 81 公分，急件：是。原訂 8 件，已取消 8 件。","en":"Current order. Price 600 TWD, coupon 100 TWD. Member: no, offshore island: no, chilled: yes, length 81 cm, rush: yes. Ordered 8 units, cancelled 8 units."},{"id":"W02","gold":[0,"b",1],"text":"本單商品原價 519 元，折價券 20 元。會員：否，離島：否，冷藏：否，長度 81 公分，急件：是。原訂 5 件，已取消 1 件。","en":"Current order. Price 519 TWD, coupon 20 TWD. Member: no, offshore island: no, chilled: no, length 81 cm, rush: yes. Ordered 5 units, cancelled 1 units."},{"id":"W03","gold":[1,"c",2],"text":"本單商品原價 498 元，折價券 0 元。會員：是，離島：否，冷藏：否，長度 80 公分，急件：是。原訂 8 件，已取消 3 件。","en":"Current order. Price 498 TWD, coupon 0 TWD. Member: yes, offshore island: no, chilled: no, length 80 cm, rush: yes. Ordered 8 units, cancelled 3 units."},{"id":"W04","gold":[0,"d",3],"text":"本單商品原價 900 元，折價券 0 元。會員：是，離島：是，冷藏：否，長度 80 公分，急件：否。原訂 11 件，已取消 1 件。","en":"Current order. Price 900 TWD, coupon 0 TWD. Member: yes, offshore island: yes, chilled: no, length 80 cm, rush: no. Ordered 11 units, cancelled 1 units."},{"id":"W05","gold":[0,"a",3],"text":"本單商品原價 480 元，折價券 0 元。會員：否，離島：否，冷藏：是，長度 70 公分，急件：否。原訂 17 件，已取消 7 件。","en":"Current order. Price 480 TWD, coupon 0 TWD. Member: no, offshore island: no, chilled: yes, length 70 cm, rush: no. Ordered 17 units, cancelled 7 units."},{"id":"W06","gold":[1,"b",2],"text":"本單商品原價 510 元，折價券 11 元。會員：是，離島：否，冷藏：否，長度 83 公分，急件：否。原訂 10 件，已取消 1 件。","en":"Current order. Price 510 TWD, coupon 11 TWD. Member: yes, offshore island: no, chilled: no, length 83 cm, rush: no. Ordered 10 units, cancelled 1 units."},{"id":"W07","gold":[0,"c",1],"text":"本單商品原價 900 元，折價券 1 元。會員：否，離島：是，冷藏：否，長度 40 公分，急件：是。原訂 7 件，已取消 3 件。","en":"Current order. Price 900 TWD, coupon 1 TWD. Member: no, offshore island: yes, chilled: no, length 40 cm, rush: yes. Ordered 7 units, cancelled 3 units."},{"id":"W08","gold":[1,"d",0],"text":"本單商品原價 750 元，折價券 250 元。會員：否，離島：否，冷藏：否，長度 76 公分，急件：否。原訂 5 件，已取消 5 件。","en":"Current order. Price 750 TWD, coupon 250 TWD. Member: no, offshore island: no, chilled: no, length 76 cm, rush: no. Ordered 5 units, cancelled 5 units."},{"id":"W09","gold":[0,"a",2],"text":"本單商品原價 770 元，折價券 270 元。會員：否，離島：是，冷藏：是，長度 105 公分，急件：是。原訂 6 件，已取消 1 件。"},{"id":"W10","gold":[1,"b",3],"text":"本單商品原價 720 元，折價券 40 元。會員：否，離島：否，冷藏：否，長度 90 公分，急件：是。原訂 10 件，已取消 0 件。"},{"id":"W11","gold":[1,"c",0],"text":"本單商品原價 400 元，折價券 40 元。會員：是，離島：否，冷藏：否，長度 79 公分，急件：是。原訂 2 件，已取消 2 件。"},{"id":"W12","gold":[0,"d",1],"text":"本單商品原價 1000 元，折價券 501 元。會員：否，離島：否，冷藏：否，長度 80 公分，急件：否。原訂 2 件，已取消 1 件。"},{"id":"W13","gold":[1,"a",1],"text":"本單商品原價 512 元，折價券 12 元。會員：否，離島：否，冷藏：是，長度 80 公分，急件：否。原訂 6 件，已取消 5 件。"},{"id":"W14","gold":[0,"b",0],"text":"本單商品原價 700 元，折價券 80 元。會員：是，離島：是，冷藏：否，長度 99 公分，急件：否。原訂 11 件，已取消 11 件。"},{"id":"W15","gold":[0,"c",3],"text":"本單商品原價 501 元，折價券 2 元。會員：否，離島：否，冷藏：否，長度 80 公分，急件：是。原訂 13 件，已取消 2 件。"},{"id":"W16","gold":[1,"d",2],"text":"本單商品原價 501 元，折價券 0 元。會員：否，離島：否，冷藏：否，長度 43 公分，急件：否。原訂 14 件，已取消 5 件。"},{"id":"W17","gold":[0,"a",2],"text":"本單商品原價 528 元，折價券 29 元。會員：否，離島：否，冷藏：是，長度 89 公分，急件：否。原訂 11 件，已取消 2 件。"},{"id":"W18","gold":[1,"b",1],"text":"本單商品原價 455 元，折價券 50 元。會員：是，離島：否，冷藏：否，長度 81 公分，急件：是。原訂 8 件，已取消 7 件。"},{"id":"W19","gold":[0,"c",0],"text":"本單商品原價 608 元，折價券 120 元。會員：是，離島：是，冷藏：否，長度 33 公分，急件：是。原訂 4 件，已取消 4 件。"},{"id":"W20","gold":[1,"d",3],"text":"本單商品原價 549 元，折價券 48 元。會員：否，離島：否，冷藏：否，長度 80 公分，急件：否。原訂 19 件，已取消 9 件。"},{"id":"W21","gold":[1,"a",3],"text":"本單商品原價 199 元，折價券 0 元。會員：是，離島：否，冷藏：是，長度 100 公分，急件：是。原訂 12 件，已取消 1 件。"},{"id":"W22","gold":[0,"b",0],"text":"本單商品原價 1111 元，折價券 612 元。會員：否，離島：否，冷藏：否，長度 100 公分，急件：否。原訂 6 件，已取消 6 件。"},{"id":"W23","gold":[1,"c",2],"text":"本單商品原價 880 元，折價券 380 元。會員：否，離島：否，冷藏：否，長度 80 公分，急件：是。原訂 10 件，已取消 5 件。"},{"id":"W24","gold":[0,"d",1],"text":"本單商品原價 1020 元，折價券 521 元。會員：否，離島：否，冷藏：否，長度 79 公分，急件：否。原訂 6 件，已取消 2 件。"},{"id":"T01","gold":[1,"c",1],"text":"指定單號 K-731。同一年，台北時間，以下各列順序不代表先後。\n12/08 13:53 K-731 開單\n12/08 14:40 K-731 已轉派至商品\n12/08 13:51 K-713 開單\n12/08 13:54 K-731 機器人回覆\n12/08 14:44 K-713 已轉派至帳號\n12/08 13:58 K-713 專員回覆\n12/08 14:04 K-713 上傳 票據.jpg\n12/08 14:38 K-731 專員回覆\n12/08 14:39 K-731 上傳 紀錄.pdf\n12/08 14:41 K-731 引用 票據.jpg\n12/08 13:56 K-731 上傳 紀錄.pdf\n12/08 14:42 K-731 建議轉派至物流\n12/08 15:13 K-731 專員回覆\n12/08 13:55 K-731 已轉派至物流"},{"id":"T02","gold":[0,"d",0],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 11:50 K-371 已轉派至商品\n12/08 11:49 K-371 機器人回覆\n12/08 12:37 K-371 引用 紀錄.pdf\n12/08 12:38 K-371 建議轉派至商品\n12/08 12:34 K-371 專員回覆\n12/08 11:48 K-371 開單\n12/08 13:09 K-371 專員回覆\n12/08 12:36 K-371 已轉派至帳號\n12/08 11:46 K-731 開單\n12/08 12:40 K-731 已轉派至帳務\n12/08 11:53 K-731 專員回覆\n12/08 11:59 K-731 上傳 紀錄.pdf"},{"id":"T03","gold":[1,"c",1],"text":"指定單號 K-731。同一年，台北時間，以下各列順序不代表先後。\n12/08 09:13 K-731 機器人回覆\n12/08 09:17 K-371 專員回覆\n12/08 09:59 K-731 已轉派至商品\n12/08 09:12 K-731 開單\n12/08 10:01 K-731 建議轉派至帳務\n12/08 10:32 K-731 專員回覆\n12/08 09:15 K-731 上傳 補充.txt\n12/08 10:03 K-371 已轉派至帳號\n12/08 10:00 K-731 引用 錯誤.png\n12/08 09:14 K-731 已轉派至物流\n12/08 09:10 K-371 開單\n12/08 09:23 K-371 上傳 錯誤.png\n12/08 09:58 K-731 上傳 補充.txt\n12/08 09:57 K-731 專員回覆"},{"id":"T04","gold":[0,"b",1],"text":"指定單號 K-731。同一年，台北時間，以下各列順序不代表先後。\n12/08 14:03 K-731 上傳 票據.jpg\n12/08 14:01 K-731 機器人回覆\n12/08 14:51 K-731 上傳 票據.jpg\n12/08 14:53 K-731 引用 補充.txt\n12/08 14:02 K-731 已轉派至帳號\n12/08 14:52 K-731 已轉派至物流\n12/08 14:54 K-731 建議轉派至帳務\n12/08 14:11 K-371 上傳 補充.txt\n12/08 15:25 K-731 專員回覆\n12/08 14:50 K-731 專員回覆\n12/08 14:00 K-731 開單\n12/08 14:56 K-371 已轉派至商品\n12/08 13:58 K-371 開單\n12/08 14:05 K-371 專員回覆"},{"id":"T05","gold":[1,"d",3],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 10:26 K-371 上傳 票據.jpg\n12/08 10:17 K-371 開單\n12/08 10:23 K-371 上傳 補充.txt\n12/08 11:01 K-371 建議轉派至商品\n12/08 10:20 K-371 上傳 錯誤.png\n12/08 10:58 K-371 上傳 錯誤.png\n12/08 11:32 K-371 專員回覆\n12/08 10:57 K-371 專員回覆\n12/08 10:19 K-371 已轉派至帳務\n12/08 11:03 K-713 已轉派至帳務\n12/08 11:00 K-371 引用 紀錄.pdf\n12/08 10:18 K-371 機器人回覆\n12/08 10:28 K-713 上傳 紀錄.pdf\n12/08 10:15 K-713 開單\n12/08 10:22 K-713 專員回覆\n12/08 10:59 K-371 已轉派至帳號"},{"id":"T06","gold":[1,"d",3],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 10:25 K-713 開單\n12/08 10:23 K-731 開單\n12/08 10:41 K-713 建議轉派至商品\n12/08 11:12 K-713 專員回覆\n12/08 10:26 K-713 機器人回覆\n12/08 10:31 K-713 上傳 補充.txt\n12/08 10:28 K-713 上傳 錯誤.png\n12/08 10:39 K-713 已轉派至帳號\n12/08 10:30 K-731 專員回覆\n12/08 10:27 K-713 已轉派至物流\n12/08 10:37 K-713 專員回覆\n12/08 10:38 K-713 上傳 錯誤.png\n12/08 10:36 K-731 上傳 紀錄.pdf\n12/08 10:43 K-731 已轉派至帳務\n12/08 10:40 K-713 引用 紀錄.pdf\n12/08 10:34 K-713 上傳 票據.jpg"},{"id":"T07","gold":[0,"b",0],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 14:50 K-371 開單\n12/08 16:07 K-371 已轉派至物流\n12/08 16:09 K-371 建議轉派至帳務\n12/08 16:08 K-371 引用 補充.txt\n12/08 16:05 K-371 專員回覆\n12/08 14:52 K-371 已轉派至帳號\n12/08 15:01 K-713 上傳 補充.txt\n12/08 14:48 K-713 開單\n12/08 14:51 K-371 機器人回覆\n12/08 14:55 K-713 專員回覆\n12/08 16:11 K-713 已轉派至商品\n12/08 16:40 K-371 專員回覆"},{"id":"T08","gold":[0,"a",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 11:02 K-371 上傳 票據.jpg\n12/08 11:47 K-371 已轉派至帳務\n12/08 11:10 K-731 上傳 紀錄.pdf\n12/08 11:46 K-371 上傳 票據.jpg\n12/08 12:20 K-371 專員回覆\n12/08 11:05 K-371 上傳 補充.txt\n12/08 11:04 K-731 專員回覆\n12/08 11:45 K-371 專員回覆\n12/08 11:48 K-371 引用 紀錄.pdf\n12/08 11:49 K-371 建議轉派至商品\n12/08 11:51 K-731 已轉派至物流\n12/08 11:01 K-371 已轉派至物流\n12/08 10:59 K-371 開單\n12/08 11:00 K-371 機器人回覆\n12/08 10:57 K-731 開單"},{"id":"T09","gold":[1,"b",3],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 12:34 K-371 已轉派至物流\n12/08 12:35 K-371 引用 紀錄.pdf\n12/08 12:09 K-371 開單\n12/08 12:18 K-371 上傳 票據.jpg\n12/08 12:33 K-371 上傳 錯誤.png\n12/08 12:12 K-371 上傳 錯誤.png\n12/08 12:15 K-371 上傳 補充.txt\n12/08 12:10 K-371 機器人回覆\n12/08 13:07 K-371 專員回覆\n12/08 12:38 K-731 已轉派至商品\n12/08 12:36 K-371 建議轉派至帳號\n12/08 12:11 K-371 已轉派至帳號\n12/08 12:32 K-371 專員回覆\n12/08 12:20 K-731 上傳 紀錄.pdf\n12/08 12:14 K-731 專員回覆\n12/08 12:07 K-731 開單"},{"id":"T10","gold":[0,"a",0],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 15:10 K-713 專員回覆\n12/08 13:36 K-713 已轉派至商品\n12/08 14:38 K-713 引用 票據.jpg\n12/08 14:39 K-713 建議轉派至帳號\n12/08 13:34 K-713 開單\n12/08 14:41 K-731 已轉派至物流\n12/08 13:35 K-713 機器人回覆\n12/08 14:37 K-713 已轉派至帳務\n12/08 13:32 K-731 開單\n12/08 13:45 K-731 上傳 票據.jpg\n12/08 13:39 K-731 專員回覆\n12/08 14:35 K-713 專員回覆"},{"id":"T11","gold":[1,"c",0],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 10:00 K-713 專員回覆\n12/08 08:43 K-713 已轉派至帳號\n12/08 08:41 K-713 開單\n12/08 08:46 K-371 專員回覆\n12/08 09:31 K-371 已轉派至帳號\n12/08 09:25 K-713 專員回覆\n12/08 08:52 K-371 上傳 補充.txt\n12/08 09:27 K-713 已轉派至商品\n12/08 08:39 K-371 開單\n12/08 09:28 K-713 引用 補充.txt\n12/08 08:42 K-713 機器人回覆\n12/08 09:29 K-713 建議轉派至帳號"},{"id":"T12","gold":[0,"c",3],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 16:00 K-731 上傳 票據.jpg\n12/08 17:11 K-713 專員回覆\n12/08 15:49 K-713 開單\n12/08 15:52 K-713 上傳 紀錄.pdf\n12/08 15:50 K-713 機器人回覆\n12/08 15:51 K-713 已轉派至帳務\n12/08 15:54 K-731 專員回覆\n12/08 16:38 K-713 已轉派至商品\n12/08 16:39 K-713 引用 票據.jpg\n12/08 15:55 K-713 上傳 錯誤.png\n12/08 16:37 K-713 上傳 紀錄.pdf\n12/08 16:40 K-713 建議轉派至帳務\n12/08 16:42 K-731 已轉派至帳號\n12/08 15:58 K-713 上傳 補充.txt\n12/08 15:47 K-731 開單\n12/08 16:36 K-713 專員回覆"},{"id":"T13","gold":[1,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:01 K-731 上傳 補充.txt\n12/08 23:53 K-713 上傳 紀錄.pdf\n12/08 23:55 K-731 專員回覆\n12/08 23:50 K-713 開單\n12/08 23:51 K-713 機器人回覆\n12/09 00:35 K-713 專員回覆\n12/09 00:37 K-713 已轉派至物流\n12/08 23:48 K-731 開單\n12/09 00:38 K-713 引用 補充.txt\n12/09 01:10 K-713 專員回覆\n12/09 00:39 K-713 建議轉派至帳號\n12/08 23:52 K-713 已轉派至商品\n12/08 23:56 K-713 上傳 票據.jpg\n12/09 00:36 K-713 上傳 紀錄.pdf\n12/09 00:41 K-731 已轉派至商品"},{"id":"T14","gold":[0,"a",3],"text":"指定單號 K-731。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:48 K-371 開單\n12/09 01:06 K-731 上傳 紀錄.pdf\n12/08 23:53 K-731 上傳 紀錄.pdf\n12/08 23:50 K-731 開單\n12/08 23:52 K-731 已轉派至物流\n12/09 01:09 K-731 建議轉派至商品\n12/08 23:55 K-371 專員回覆\n12/09 01:07 K-731 已轉派至帳務\n12/08 23:56 K-731 上傳 票據.jpg\n12/08 23:51 K-731 機器人回覆\n12/09 01:05 K-731 專員回覆\n12/08 23:59 K-731 上傳 補充.txt\n12/09 01:40 K-731 專員回覆\n12/09 01:08 K-731 引用 錯誤.png\n12/09 00:01 K-371 上傳 錯誤.png\n12/09 01:11 K-371 已轉派至物流"},{"id":"T15","gold":[1,"c",3],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:34 K-371 建議轉派至物流\n12/09 00:31 K-371 上傳 紀錄.pdf\n12/08 23:55 K-731 專員回覆\n12/09 00:01 K-731 上傳 票據.jpg\n12/09 00:30 K-371 專員回覆\n12/09 00:32 K-371 已轉派至商品\n12/08 23:53 K-371 上傳 紀錄.pdf\n12/09 00:33 K-371 引用 票據.jpg\n12/09 01:05 K-371 專員回覆\n12/08 23:59 K-371 上傳 錯誤.png\n12/08 23:50 K-371 開單\n12/09 00:36 K-731 已轉派至帳號\n12/08 23:56 K-371 上傳 補充.txt\n12/08 23:48 K-731 開單\n12/08 23:51 K-371 機器人回覆\n12/08 23:52 K-371 已轉派至帳號"},{"id":"T16","gold":[1,"b",1],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:51 K-713 機器人回覆\n12/09 00:02 K-713 專員回覆\n12/09 00:06 K-713 建議轉派至帳務\n12/09 00:04 K-713 已轉派至物流\n12/09 00:01 K-731 上傳 補充.txt\n12/08 23:52 K-713 已轉派至帳務\n12/08 23:55 K-731 專員回覆\n12/08 23:53 K-713 上傳 紀錄.pdf\n12/08 23:50 K-713 開單\n12/09 00:08 K-731 已轉派至商品\n12/09 00:03 K-713 上傳 紀錄.pdf\n12/09 00:05 K-713 引用 補充.txt\n12/09 00:37 K-713 專員回覆\n12/08 23:48 K-731 開單"},{"id":"T17","gold":[1,"d",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:19 K-371 已轉派至帳務\n12/09 00:01 K-371 上傳 票據.jpg\n12/09 00:48 K-713 專員回覆\n12/09 00:13 K-713 專員回覆\n12/09 00:17 K-713 建議轉派至商品\n12/09 00:14 K-713 上傳 錯誤.png\n12/08 23:56 K-713 上傳 補充.txt\n12/09 00:15 K-713 已轉派至帳號\n12/08 23:51 K-713 機器人回覆\n12/08 23:52 K-713 已轉派至帳務\n12/08 23:53 K-713 上傳 錯誤.png\n12/09 00:16 K-713 引用 票據.jpg\n12/08 23:48 K-371 開單\n12/08 23:50 K-713 開單\n12/08 23:55 K-371 專員回覆"},{"id":"T18","gold":[0,"a",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:55 K-371 建議轉派至帳號\n12/08 23:48 K-713 開單\n12/08 23:50 K-371 開單\n12/09 00:53 K-371 已轉派至帳務\n12/09 01:26 K-371 專員回覆\n12/08 23:52 K-371 已轉派至商品\n12/08 23:51 K-371 機器人回覆\n12/09 00:51 K-371 專員回覆\n12/09 00:52 K-371 上傳 錯誤.png\n12/09 00:57 K-713 已轉派至物流\n12/09 00:54 K-371 引用 補充.txt\n12/08 23:55 K-713 專員回覆\n12/08 23:56 K-371 上傳 紀錄.pdf\n12/08 23:53 K-371 上傳 錯誤.png\n12/09 00:01 K-713 上傳 補充.txt"},{"id":"T19","gold":[0,"a",0],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:48 K-731 開單\n12/08 23:51 K-713 機器人回覆\n12/09 00:39 K-713 引用 補充.txt\n12/09 00:01 K-731 上傳 補充.txt\n12/08 23:50 K-713 開單\n12/08 23:52 K-713 已轉派至帳號\n12/08 23:55 K-731 專員回覆\n12/09 01:11 K-713 專員回覆\n12/09 00:42 K-731 已轉派至物流\n12/09 00:38 K-713 已轉派至帳務\n12/09 00:40 K-713 建議轉派至商品\n12/09 00:36 K-713 專員回覆"},{"id":"T20","gold":[0,"d",1],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:40 K-713 專員回覆\n12/09 00:41 K-713 上傳 紀錄.pdf\n12/09 00:42 K-713 已轉派至帳號\n12/09 00:43 K-713 引用 錯誤.png\n12/08 23:50 K-713 開單\n12/09 00:44 K-713 建議轉派至商品\n12/09 01:15 K-713 專員回覆\n12/08 23:52 K-713 已轉派至商品\n12/08 23:53 K-713 上傳 紀錄.pdf\n12/08 23:51 K-713 機器人回覆\n12/09 00:46 K-731 已轉派至帳務\n12/08 23:48 K-731 開單\n12/09 00:01 K-731 上傳 錯誤.png\n12/08 23:55 K-731 專員回覆"},{"id":"T21","gold":[0,"c",0],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:39 K-371 已轉派至商品\n12/09 00:37 K-371 專員回覆\n12/08 23:48 K-713 開單\n12/08 23:50 K-371 開單\n12/08 23:51 K-371 機器人回覆\n12/09 01:12 K-371 專員回覆\n12/08 23:55 K-713 專員回覆\n12/09 00:43 K-713 已轉派至帳號\n12/09 00:40 K-371 引用 紀錄.pdf\n12/08 23:52 K-371 已轉派至帳務\n12/09 00:01 K-713 上傳 紀錄.pdf\n12/09 00:41 K-371 建議轉派至帳號"},{"id":"T22","gold":[1,"a",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 01:09 K-713 專員回覆\n12/09 00:37 K-713 引用 錯誤.png\n12/08 23:51 K-713 機器人回覆\n12/09 00:34 K-713 專員回覆\n12/09 00:40 K-371 已轉派至物流\n12/08 23:52 K-713 已轉派至商品\n12/09 00:36 K-713 已轉派至帳務\n12/08 23:55 K-371 專員回覆\n12/09 00:38 K-713 建議轉派至商品\n12/08 23:48 K-371 開單\n12/08 23:56 K-713 上傳 補充.txt\n12/09 00:01 K-371 上傳 錯誤.png\n12/09 00:35 K-713 上傳 紀錄.pdf\n12/08 23:50 K-713 開單\n12/08 23:53 K-713 上傳 紀錄.pdf"},{"id":"T23","gold":[1,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:55 K-731 專員回覆\n12/08 23:51 K-371 機器人回覆\n12/09 00:41 K-731 已轉派至帳務\n12/08 23:48 K-731 開單\n12/09 01:10 K-371 專員回覆\n12/08 23:53 K-371 上傳 紀錄.pdf\n12/09 00:01 K-731 上傳 錯誤.png\n12/08 23:52 K-371 已轉派至帳務\n12/09 00:35 K-371 專員回覆\n12/09 00:37 K-371 已轉派至帳號\n12/09 00:38 K-371 引用 錯誤.png\n12/08 23:56 K-371 上傳 補充.txt\n12/09 00:39 K-371 建議轉派至帳務\n12/09 00:36 K-371 上傳 紀錄.pdf\n12/08 23:50 K-371 開單"},{"id":"T24","gold":[0,"b",1],"text":"指定單號 K-731。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:50 K-731 開單\n12/09 00:40 K-731 建議轉派至商品\n12/09 00:36 K-731 專員回覆\n12/08 23:48 K-371 開單\n12/09 00:42 K-371 已轉派至商品\n12/08 23:52 K-731 已轉派至帳務\n12/09 00:01 K-371 上傳 票據.jpg\n12/08 23:51 K-731 機器人回覆\n12/08 23:55 K-371 專員回覆\n12/08 23:53 K-731 上傳 紀錄.pdf\n12/09 01:11 K-731 專員回覆\n12/09 00:37 K-731 上傳 紀錄.pdf\n12/09 00:39 K-731 引用 票據.jpg\n12/09 00:38 K-731 已轉派至物流"},{"id":"T13D44","gold":[1,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 18:01 K-731 上傳 補充.txt\n12/08 17:53 K-713 上傳 紀錄.pdf\n12/08 17:55 K-731 專員回覆\n12/08 17:50 K-713 開單\n12/08 17:51 K-713 機器人回覆\n12/08 18:34 K-713 專員回覆\n12/08 18:37 K-713 已轉派至物流\n12/08 17:48 K-731 開單\n12/08 18:38 K-713 引用 補充.txt\n12/08 19:10 K-713 專員回覆\n12/08 18:39 K-713 建議轉派至帳號\n12/08 17:52 K-713 已轉派至商品\n12/08 17:56 K-713 上傳 票據.jpg\n12/08 18:36 K-713 上傳 紀錄.pdf\n12/08 18:41 K-731 已轉派至商品"},{"id":"T13D45","gold":[1,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 18:01 K-731 上傳 補充.txt\n12/08 17:53 K-713 上傳 紀錄.pdf\n12/08 17:55 K-731 專員回覆\n12/08 17:50 K-713 開單\n12/08 17:51 K-713 機器人回覆\n12/08 18:35 K-713 專員回覆\n12/08 18:37 K-713 已轉派至物流\n12/08 17:48 K-731 開單\n12/08 18:38 K-713 引用 補充.txt\n12/08 19:10 K-713 專員回覆\n12/08 18:39 K-713 建議轉派至帳號\n12/08 17:52 K-713 已轉派至商品\n12/08 17:56 K-713 上傳 票據.jpg\n12/08 18:36 K-713 上傳 紀錄.pdf\n12/08 18:41 K-731 已轉派至商品"},{"id":"T13D46","gold":[0,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/08 18:01 K-731 上傳 補充.txt\n12/08 17:53 K-713 上傳 紀錄.pdf\n12/08 17:55 K-731 專員回覆\n12/08 17:50 K-713 開單\n12/08 17:51 K-713 機器人回覆\n12/08 18:36 K-713 專員回覆\n12/08 18:37 K-713 已轉派至物流\n12/08 17:48 K-731 開單\n12/08 18:38 K-713 引用 補充.txt\n12/08 19:10 K-713 專員回覆\n12/08 18:39 K-713 建議轉派至帳號\n12/08 17:52 K-713 已轉派至商品\n12/08 17:56 K-713 上傳 票據.jpg\n12/08 18:36 K-713 上傳 紀錄.pdf\n12/08 18:41 K-731 已轉派至商品"},{"id":"T13N44","gold":[1,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:01 K-731 上傳 補充.txt\n12/08 23:53 K-713 上傳 紀錄.pdf\n12/08 23:55 K-731 專員回覆\n12/08 23:50 K-713 開單\n12/08 23:51 K-713 機器人回覆\n12/09 00:34 K-713 專員回覆\n12/09 00:37 K-713 已轉派至物流\n12/08 23:48 K-731 開單\n12/09 00:38 K-713 引用 補充.txt\n12/09 01:10 K-713 專員回覆\n12/09 00:39 K-713 建議轉派至帳號\n12/08 23:52 K-713 已轉派至商品\n12/08 23:56 K-713 上傳 票據.jpg\n12/09 00:36 K-713 上傳 紀錄.pdf\n12/09 00:41 K-731 已轉派至商品"},{"id":"T13N45","gold":[1,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:01 K-731 上傳 補充.txt\n12/08 23:53 K-713 上傳 紀錄.pdf\n12/08 23:55 K-731 專員回覆\n12/08 23:50 K-713 開單\n12/08 23:51 K-713 機器人回覆\n12/09 00:35 K-713 專員回覆\n12/09 00:37 K-713 已轉派至物流\n12/08 23:48 K-731 開單\n12/09 00:38 K-713 引用 補充.txt\n12/09 01:10 K-713 專員回覆\n12/09 00:39 K-713 建議轉派至帳號\n12/08 23:52 K-713 已轉派至商品\n12/08 23:56 K-713 上傳 票據.jpg\n12/09 00:36 K-713 上傳 紀錄.pdf\n12/09 00:41 K-731 已轉派至商品"},{"id":"T13N46","gold":[0,"b",2],"text":"指定單號 K-713。同一年，台北時間，以下各列順序不代表先後。\n12/09 00:01 K-731 上傳 補充.txt\n12/08 23:53 K-713 上傳 紀錄.pdf\n12/08 23:55 K-731 專員回覆\n12/08 23:50 K-713 開單\n12/08 23:51 K-713 機器人回覆\n12/09 00:36 K-713 專員回覆\n12/09 00:37 K-713 已轉派至物流\n12/08 23:48 K-731 開單\n12/09 00:38 K-713 引用 補充.txt\n12/09 01:10 K-713 專員回覆\n12/09 00:39 K-713 建議轉派至帳號\n12/08 23:52 K-713 已轉派至商品\n12/08 23:56 K-713 上傳 票據.jpg\n12/09 00:36 K-713 上傳 紀錄.pdf\n12/09 00:41 K-731 已轉派至商品"},{"id":"T23D44","gold":[1,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 17:55 K-731 專員回覆\n12/08 17:51 K-371 機器人回覆\n12/08 18:41 K-731 已轉派至帳務\n12/08 17:48 K-731 開單\n12/08 19:10 K-371 專員回覆\n12/08 17:53 K-371 上傳 紀錄.pdf\n12/08 18:01 K-731 上傳 錯誤.png\n12/08 17:52 K-371 已轉派至帳務\n12/08 18:34 K-371 專員回覆\n12/08 18:37 K-371 已轉派至帳號\n12/08 18:38 K-371 引用 錯誤.png\n12/08 17:56 K-371 上傳 補充.txt\n12/08 18:39 K-371 建議轉派至帳務\n12/08 18:36 K-371 上傳 紀錄.pdf\n12/08 17:50 K-371 開單"},{"id":"T23D45","gold":[1,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 17:55 K-731 專員回覆\n12/08 17:51 K-371 機器人回覆\n12/08 18:41 K-731 已轉派至帳務\n12/08 17:48 K-731 開單\n12/08 19:10 K-371 專員回覆\n12/08 17:53 K-371 上傳 紀錄.pdf\n12/08 18:01 K-731 上傳 錯誤.png\n12/08 17:52 K-371 已轉派至帳務\n12/08 18:35 K-371 專員回覆\n12/08 18:37 K-371 已轉派至帳號\n12/08 18:38 K-371 引用 錯誤.png\n12/08 17:56 K-371 上傳 補充.txt\n12/08 18:39 K-371 建議轉派至帳務\n12/08 18:36 K-371 上傳 紀錄.pdf\n12/08 17:50 K-371 開單"},{"id":"T23D46","gold":[0,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 17:55 K-731 專員回覆\n12/08 17:51 K-371 機器人回覆\n12/08 18:41 K-731 已轉派至帳務\n12/08 17:48 K-731 開單\n12/08 19:10 K-371 專員回覆\n12/08 17:53 K-371 上傳 紀錄.pdf\n12/08 18:01 K-731 上傳 錯誤.png\n12/08 17:52 K-371 已轉派至帳務\n12/08 18:36 K-371 專員回覆\n12/08 18:37 K-371 已轉派至帳號\n12/08 18:38 K-371 引用 錯誤.png\n12/08 17:56 K-371 上傳 補充.txt\n12/08 18:39 K-371 建議轉派至帳務\n12/08 18:36 K-371 上傳 紀錄.pdf\n12/08 17:50 K-371 開單"},{"id":"T23N44","gold":[1,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:55 K-731 專員回覆\n12/08 23:51 K-371 機器人回覆\n12/09 00:41 K-731 已轉派至帳務\n12/08 23:48 K-731 開單\n12/09 01:10 K-371 專員回覆\n12/08 23:53 K-371 上傳 紀錄.pdf\n12/09 00:01 K-731 上傳 錯誤.png\n12/08 23:52 K-371 已轉派至帳務\n12/09 00:34 K-371 專員回覆\n12/09 00:37 K-371 已轉派至帳號\n12/09 00:38 K-371 引用 錯誤.png\n12/08 23:56 K-371 上傳 補充.txt\n12/09 00:39 K-371 建議轉派至帳務\n12/09 00:36 K-371 上傳 紀錄.pdf\n12/08 23:50 K-371 開單"},{"id":"T23N45","gold":[1,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:55 K-731 專員回覆\n12/08 23:51 K-371 機器人回覆\n12/09 00:41 K-731 已轉派至帳務\n12/08 23:48 K-731 開單\n12/09 01:10 K-371 專員回覆\n12/08 23:53 K-371 上傳 紀錄.pdf\n12/09 00:01 K-731 上傳 錯誤.png\n12/08 23:52 K-371 已轉派至帳務\n12/09 00:35 K-371 專員回覆\n12/09 00:37 K-371 已轉派至帳號\n12/09 00:38 K-371 引用 錯誤.png\n12/08 23:56 K-371 上傳 補充.txt\n12/09 00:39 K-371 建議轉派至帳務\n12/09 00:36 K-371 上傳 紀錄.pdf\n12/08 23:50 K-371 開單"},{"id":"T23N46","gold":[0,"d",2],"text":"指定單號 K-371。同一年，台北時間，以下各列順序不代表先後。\n12/08 23:55 K-731 專員回覆\n12/08 23:51 K-371 機器人回覆\n12/09 00:41 K-731 已轉派至帳務\n12/08 23:48 K-731 開單\n12/09 01:10 K-371 專員回覆\n12/08 23:53 K-371 上傳 紀錄.pdf\n12/09 00:01 K-731 上傳 錯誤.png\n12/08 23:52 K-371 已轉派至帳務\n12/09 00:36 K-371 專員回覆\n12/09 00:37 K-371 已轉派至帳號\n12/09 00:38 K-371 引用 錯誤.png\n12/08 23:56 K-371 上傳 補充.txt\n12/09 00:39 K-371 建議轉派至帳務\n12/09 00:36 K-371 上傳 紀錄.pdf\n12/08 23:50 K-371 開單"}],"main":[["S24","base",0,0.9825880209239305,"d",1.0513570375121453,294.52,359,1],["S24","base",1,0.9689495824445015,"d",1.152686804303065,136.813,375,1],["S24","base",2,0.96,"d",1.05,215.374,616,1],["S24","base",3,0.99,"d",1,194.089,616,1],["W02","base",1,0.8230642392877533,"b",1.0100878621015315,188.819,417,1],["W02","base",2,0.65,"b",1,189.213,653,1],["W02","base",3,0.05,"b",1,193.792,653,1],["W02","base",0,0.006800713057192602,"b",1.0014297481878855,127.107,408,1],["S23","base",2,0.11,"d",3,175.085,624,3],["S23","base",3,0.04,"d",3,178.758,624,3],["S23","base",0,0.018399928726348786,"d",2.8773541834251617,130.528,362,3],["S23","base",1,0.06370258245905179,"d",2.8195461806092155,251.479,377,3],["S08","base",3,0.01,"b",2,192.346,622,2],["S08","base",0,0.32399890508344287,"b",1.9975519648143372,125.276,359,2],["S08","base",1,0.01,"b",2.011493817967526,131.934,374,2],["S08","base",2,0.03,"b",2,170.802,622,2],["W20","base",0,0.9966271270301417,"d",2.997438005620327,203.38,409,3],["W20","base",1,0.4825405866579584,"d",2.0967336749556855,118.917,418,2],["W20","base",2,0.9,"d",2.99,174.063,654,3],["W20","base",3,0.99,"d",3,177.871,654,3],["W19","base",1,0.15213564100969837,"c",0.004336559207050982,142.197,418,0],["W19","base",2,0.07,"c",0,220.029,654,0],["W19","base",3,0.01,"c",0,194.576,654,0],["W19","base",0,0.0032246174958742643,"c",0.00212622884198711,154.165,409,0],["W23","base",2,0.84,"c",2,174.561,655,2],["W23","base",3,0.99,"c",2,224.984,655,2],["W23","base",0,0.9943989368224554,"c",1.9988895188882654,126.595,410,2],["W23","base",1,0.47348643936543783,"c",1.9931947772447216,298.659,419,2],["S22","base",3,0.99,"d",2,175.841,619,2],["S22","base",0,0.9852087849463363,"d",2.0008286354457447,128.816,359,2],["S22","base",1,0.9766069224456592,"d",2.0262362341583797,265.904,375,2],["S22","base",2,0.96,"d",2,173.273,619,2],["S04","base",0,0.01123658746378157,"a",2.915297750947523,161.11,355,3],["S04","base",1,0.018574836567204517,"a",2.958019883091205,232.89,369,3],["S04","base",2,0.02,"a",3,175.443,616,3],["S04","base",3,0.01,"a",3,181.728,616,3],["W04","base",1,0.025893828491023375,"d",2.9708201334834503,150.62,417,3],["W04","base",2,0.06,"d",3,182.591,653,3],["W04","base",3,0.01,"d",3,181.793,653,3],["W04","base",0,0.002258009980367137,"d",2.9928646078831833,134.168,408,3],["S16","base",2,0.07,"c",0.87,169.604,615,1],["S16","base",3,0.02,"c",0.98,171.362,615,1],["S16","base",0,0.04924336221218068,"c",0.6484639434048992,124.595,352,1],["S16","base",1,0.25302801416500786,"c",0.9269085691690231,133.78,368,1],["S14","base",3,0.02,"c",3,173.538,620,3],["S14","base",0,0.04616231326897183,"c",2.8874499588565463,165.877,360,3],["S14","base",1,0.04488490228839889,"c",2.9720272556255516,185.596,375,3],["S14","base",2,0.05,"c",3,174.009,620,3],["W17","base",0,0.007096185336780647,"a",1.9999698117199638,201.982,409,2],["W17","base",1,0.6125117473533015,"a",2.897430813263815,339.073,418,3],["W17","base",2,0.82,"a",2,261.019,654,2],["W17","base",3,0.03,"a",2,194.546,654,2],["W22","base",1,0.44173835245158194,"b",0.003901469048302924,287.054,420,0],["W22","base",2,0.78,"b",0,173.843,656,0],["W22","base",3,0.03,"b",0,184.727,656,0],["W22","base",0,0.004512671112144735,"b",0.002357064300355329,164.235,411,0],["S12","base",2,0.16,"b",2.99,179.354,616,3],["S12","base",3,0.02,"b",3,193.087,616,3],["S12","base",0,0.045275020010707066,"b",2.8137430230063636,152.773,356,3],["S12","base",1,0.06966926013493858,"b",2.9645290427630586,242.81,370,3],["S20","base",3,0,"d",0,175.867,616,0],["S20","base",0,0.005739447720250733,"d",0.052107111464322446,133.52,357,0],["S20","base",1,0.01,"d",0.05534946644860693,140.235,372,0],["S20","base",2,0.02,"d",0.01,173.774,616,0],["W11","base",0,0.9943807190930652,"c",0.00301241495520589,139.089,408,0],["W11","base",1,0.9566340077454687,"c",0.002814383513002333,174.932,417,0],["W11","base",2,0.95,"c",0,174.605,653,0],["W11","base",3,0.99,"c",0,241.143,653,0],["W09","base",1,0.04583342351375853,"a",1.9562069169225393,236.813,419,2],["W09","base",2,0.04,"a",2,181.019,655,2],["W09","base",3,0.01,"a",2,210.487,655,2],["W09","base",0,0.002532749510854779,"a",1.9985844449785597,133.78,410,2],["S21","base",2,0.07,"d",1,177.426,613,1],["S21","base",3,0.01,"d",0.99,181.1,613,1],["S21","base",0,0.008568729693373137,"d",0.942579029566935,128.779,356,1],["S21","base",1,0.01,"d",1.0049004252688765,142.02,373,1],["W14","base",3,0.01,"b",0,246.368,655,0],["W14","base",0,0.0026374026591059344,"b",0.0023541995432280766,125.744,410,0],["W14","base",1,0.04258112929573102,"b",0.00551530330586226,127.577,419,0],["W14","base",2,0.08,"b",0,227.424,655,0],["S05","base",0,0.9665805877929328,"a",0.11062474168559723,129.827,353,0],["S05","base",1,0.9265307945282092,"a",0.22630051847269755,322.579,369,0],["S05","base",2,0.95,"a",0.03,182.631,613,0],["S05","base",3,0.99,"a",0.02,173.892,613,0],["S07","base",1,0.99,"b",1.0742758333659057,168.322,373,1],["S07","base",2,0.99,"b",1.03,202.769,616,1],["S07","base",3,1,"b",1,202.671,616,1],["S07","base",0,0.9897506644019636,"b",1.0264068123788606,128.591,357,1],["S11","base",2,0.96,"b",0.97,188.69,621,1],["S11","base",3,0.98,"b",0.99,167.522,621,1],["S11","base",0,0.9784950322963903,"b",0.9941708967276489,124.376,361,1],["S11","base",1,0.9746150733088718,"b",0.9884835636325843,278.378,376,1],["W18","base",3,0.99,"b",1,181.058,653,1],["W18","base",0,0.9954871400173234,"b",1.000050165992274,190.049,408,1],["W18","base",1,0.9489012380249833,"b",0.9772026828941454,168.171,417,1],["W18","base",2,0.88,"b",1,169.206,653,1],["S15","base",0,0.9596005831514397,"c",0.05457883521771625,150.421,354,0],["S15","base",1,0.9355121021779077,"c",0.08229417608781882,309.663,370,0],["S15","base",2,0.87,"c",0.01,232.86,612,0],["S15","base",3,0.98,"c",0,181.77,612,0],["W12","base",1,0.4428126932015059,"d",0.9954990271658212,122.575,419,1],["W12","base",2,0.73,"d",1,220.091,655,1],["W12","base",3,0.03,"d",1,192.256,655,1],["W12","base",0,0.0050920920089227925,"d",1.0000412581861382,126.595,410,1],["W10","base",2,0.91,"b",2.99,199.099,654,3],["W10","base",3,0.98,"b",3,191.563,654,3],["W10","base",0,0.9969792268699396,"b",2.994211885631225,122.69,409,3],["W10","base",1,0.978341905982506,"b",2.9842671309063404,116.762,418,3],["W16","base",3,0.99,"d",2,194.447,653,2],["W16","base",0,0.996603580596368,"d",2.0005562972751267,129.008,408,2],["W16","base",1,0.9898296486548207,"d",2.0700857740694834,321.908,417,2],["W16","base",2,0.96,"d",2.01,170.803,653,2],["S06","base",0,0.028607742099550096,"a",1.9909281271184511,120.203,362,2],["S06","base",1,0.30635813280744656,"a",2.0035643761933564,109.467,376,2],["S06","base",2,0.1,"a",2,178.798,626,2],["S06","base",3,0.02,"a",1.99,187.691,626,2],["W07","base",1,0.052359656186298585,"c",1.015698393965996,283.49,416,1],["W07","base",2,0.04,"c",1.01,169.789,652,1],["W07","base",3,0.01,"c",1,180.94,652,1],["W07","base",0,0.0021741305771071557,"c",1.0008383036283879,124.113,407,1],["W15","base",2,0.84,"c",2.99,190.42,653,3],["W15","base",3,0.05,"c",3,191.573,653,3],["W15","base",0,0.009811965441444378,"c",2.9964562284747287,115.884,408,3],["W15","base",1,0.9399688451917997,"c",2.983366804272223,116.113,417,3],["S09","base",3,0.99,"b",3,193.802,618,3],["S09","base",0,0.9797051491071317,"b",2.9232604564153255,182.469,355,3],["S09","base",1,0.9808447572232643,"b",2.942493713878554,284.696,370,3],["S09","base",2,0.97,"b",3,171.466,618,3],["S02","base",0,0.01283379492195209,"a",0.9984494714495369,143.806,354,1],["S02","base",1,0.029785116081957844,"a",1.0271994013613455,299.727,369,1],["S02","base",2,0.03,"a",1,230.59,614,1],["S02","base",3,0.01,"a",1,192.588,614,1],["S13","base",1,0.9860439483363815,"c",2.014172568326255,140.271,371,2],["S13","base",2,0.97,"c",2,193.051,616,2],["S13","base",3,0.99,"c",1.99,180.639,616,2],["S13","base",0,0.9870170071468873,"c",1.9151155522451013,126.05,357,2],["W03","base",2,0.97,"c",2,189.508,652,2],["W03","base",3,0.99,"c",2,187.524,652,2],["W03","base",0,0.9961780520403581,"c",1.9995741329786278,127.684,407,2],["W03","base",1,0.99,"c",1.2416273541222027,103.718,416,1],["W08","base",3,0.96,"d",0,178.189,654,0],["W08","base",0,0.9954622741083666,"d",0.0019476708214922805,133.928,409,0],["W08","base",1,0.5595889867605598,"d",0.002847241677656464,249.787,418,0],["W08","base",2,0.79,"d",0,170.532,654,0],["W24","base",0,0.0038220491758438235,"d",1.0007212101114342,136.415,410,1],["W24","base",1,0.6311722407083148,"d",1.018773944095331,120.849,419,1],["W24","base",2,0.85,"d",1.01,203.302,655,1],["W24","base",3,0.01,"d",1,177.683,655,1],["S17","base",1,0.9862546033452066,"c",1.9982461363069868,249.362,378,2],["S17","base",2,0.98,"c",2,175.693,625,2],["S17","base",3,0.99,"c",1.99,217.56,625,2],["S17","base",0,0.9894098023027478,"c",1.9767938827385576,130.274,363,2],["S10","base",2,0.03,"b",0,174.38,618,0],["S10","base",3,0.01,"b",0,197.81,618,0],["S10","base",0,0.008152004910886208,"b",0.06968980071238848,190.595,357,0],["S10","base",1,0.02156168849008169,"b",0.2585660997167682,326.04,372,0],["W06","base",3,0.99,"b",2,178.112,654,2],["W06","base",0,0.9948064803088684,"b",1.9999455049879709,160.605,409,2],["W06","base",1,0.8051387627258794,"b",2.0487856704181806,241.745,418,2],["W06","base",2,0.94,"b",2,175.657,654,2],["W05","base",0,0.0036568956117602825,"a",2.9964733270442387,135.386,408,3],["W05","base",1,0.03517933230203954,"a",2.563645181169721,161.599,417,3],["W05","base",2,0.09,"a",2.99,180.796,653,3],["W05","base",3,0.02,"a",3,202.683,653,3],["S19","base",1,0.9855219477056524,"d",2.9575690897599816,281.496,370,3],["S19","base",2,0.99,"d",3,206.124,615,3],["S19","base",3,1,"d",3,196.455,615,3],["S19","base",0,0.989847452125257,"d",2.9205565582710715,134.804,355,3],["S03","base",2,0.94,"a",2.01,191.404,615,2],["S03","base",3,0.99,"a",2,177.479,615,2],["S03","base",0,0.9870931917531085,"a",2.0126775917355233,124.228,354,2],["S03","base",1,0.9847370199927472,"a",2.0366276842027,293.534,368,2],["W21","base",3,0.99,"a",3,178.161,654,3],["W21","base",0,0.9955595535939028,"a",2.9934765571925874,133.891,409,3],["W21","base",1,0.9683855457441684,"a",2.9886393757529595,291.822,418,3],["W21","base",2,0.92,"a",3,175.468,654,3],["S18","base",0,0.0038989027558357513,"c",0.05205327951508309,152.609,356,0],["S18","base",1,0.01,"c",0.04855413696997358,230.829,370,0],["S18","base",2,0.02,"c",0.02,174.989,617,0],["S18","base",3,0.01,"c",0,179.286,617,0],["W13","base",1,0.8800534103339667,"a",0.9776947590986527,168.759,417,1],["W13","base",2,0.91,"a",1,169.781,653,1],["W13","base",3,0.99,"a",1,177.436,653,1],["W13","base",0,0.9960644294262573,"a",1.000149116045296,150.651,408,1],["S01","base",2,0.84,"a",0.02,201.958,614,0],["S01","base",3,0.99,"a",0,174.63,614,0],["S01","base",0,0.9622199912630807,"a",0.049939763862656056,137.319,353,0],["S01","base",1,0.9367170504090466,"a",0.07749690728951873,143.757,367,0],["W01","base",3,0.98,"a",0,200.413,654,0],["W01","base",0,0.9962156858943289,"a",0.0027029026051764845,119.092,409,0],["W01","base",1,0.8129565916195177,"a",0.006404952001559236,127.521,418,0],["W01","base",2,0.78,"a",0,172.797,654,0],["S04","r2",0,0.01123658746378157,"a",2.915297750947523,199.567,355,3],["S04","r2",1,0.018574836567204517,"a",2.958019883091205,182.829,369,3],["S04","r2",2,0.02,"a",3,166.376,616,3],["S04","r2",3,0.01,"a",3,228.612,616,3],["S21","r3",1,0.01,"d",1.0049004252688765,227.989,373,1],["S21","r3",2,0.07,"d",1,176.024,613,1],["S21","r3",3,0.01,"d",1,183.844,613,1],["S21","r3",0,0.008568729693373137,"d",0.942579029566935,155.23,356,1],["W06","r3",2,0.94,"b",2,168.692,654,2],["W06","r3",3,0.99,"b",2,191.83,654,2],["W06","r3",0,0.9948064803088684,"b",1.9999455049879709,193.093,409,2],["W06","r3",1,0.8051387627258794,"b",2.0487856704181806,108.981,418,2],["S13","r2",3,1,"c",1.99,178.334,616,2],["S13","r2",0,0.9870170071468873,"c",1.9151155522451013,156.154,357,2],["S13","r2",1,0.9860439483363815,"c",2.014172568326255,115.474,371,2],["S13","r2",2,0.97,"c",2,173.164,616,2],["S13","r3",0,0.9870170071468873,"c",1.9151155522451013,135.385,357,2],["S13","r3",1,0.9860439483363815,"c",2.014172568326255,219.271,371,2],["S13","r3",2,0.97,"c",2,169.054,616,2],["S13","r3",3,0.99,"c",1.99,194.439,616,2],["W08","en",1,0.8126564166919464,"d",0.017423223634717672,305.77,412,0],["W08","en",2,0.61,"d",0,171.327,639,0],["W08","en",3,0.97,"d",0,180.328,639,0],["W08","en",0,0.9932491047229386,"d",0.007143926572408029,171.14,405,0],["W02","r3",2,0.57,"b",1,168.746,653,1],["W02","r3",3,0.03,"b",1,176.376,653,1],["W02","r3",0,0.006800713057192602,"b",1.0014297481878855,190.005,408,1],["W02","r3",1,0.8230642392877533,"b",1.0100878621015315,177.362,417,1],["W05","reverse",3,0.02,"a",3,166.724,653,3],["W05","reverse",0,0.0036568956117602825,"a",2.9964733270442387,133.373,408,3],["W05","reverse",1,0.03517933230203954,"a",2.563645181169721,114.932,417,3],["W05","reverse",2,0.08,"a",2.99,171.515,653,3],["W03","noise",0,0.9962790471367666,"c",1.999023655173282,130.054,437,2],["W03","noise",1,0.9749477281173727,"c",1.1001211465440754,219.803,447,1],["W03","noise",2,0.97,"c",2,168.465,691,2],["W03","noise",3,0.99,"c",2,208.12,691,2],["W01","reverse",1,0.8129565916195177,"a",0.006404952001559236,180.813,418,0],["W01","reverse",2,0.71,"a",0,170.505,654,0],["W01","reverse",3,0.98,"a",0,180.13,654,0],["W01","reverse",0,0.9962156858943289,"a",0.0027029026051764845,128.173,409,0],["W06","noise",2,0.93,"b",2.01,175.776,693,2],["W06","noise",3,0.99,"b",2,204.638,693,2],["W06","noise",0,0.9973061476872265,"b",1.9997669430348843,126.074,439,2],["W06","noise",1,0.8722682003363273,"b",2.019034698996874,248.278,449,2],["W08","r3",3,0.98,"d",0,227.599,654,0],["W08","r3",0,0.9954622741083666,"d",0.0019476708214922805,142.888,409,0],["W08","r3",1,0.5595889867605598,"d",0.002847241677656464,125.28,418,0],["W08","r3",2,0.79,"d",0,167.97,654,0],["W06","reverse",0,0.9948064803088684,"b",1.9999455049879709,151.441,409,2],["W06","reverse",1,0.8051387627258794,"b",2.0487856704181806,200.498,418,2],["W06","reverse",2,0.95,"b",2,210.776,654,2],["W06","reverse",3,0.99,"b",2,179.545,654,2],["W04","reverse",1,0.025893828491023375,"d",2.9708201334834503,175.747,417,3],["W04","reverse",2,0.06,"d",3,170.406,653,3],["W04","reverse",3,0.01,"d",3,171.425,653,3],["W04","reverse",0,0.002258009980367137,"d",2.9928646078831833,124.149,408,3],["S08","r3",2,0.03,"b",2,201.545,622,2],["S08","r3",3,0.01,"b",2,183.703,622,2],["S08","r3",0,0.32399890508344287,"b",1.9975519648143372,113.532,359,2],["S08","r3",1,0.01,"b",2.011493817967526,114.121,374,2],["S18","reverse",3,0.01,"c",0,189.907,617,0],["S18","reverse",0,0.0038989027558357513,"c",0.05205327951508309,130.517,356,0],["S18","reverse",1,0.01,"c",0.04855413696997358,259.846,370,0],["S18","reverse",2,0.02,"c",0.02,177.489,617,0],["W03","r3",0,0.9961780520403581,"c",1.9995741329786278,128.068,407,2],["W03","r3",1,0.99,"c",1.2416273541222027,247.376,416,1],["W03","r3",2,0.97,"c",2,168.83,652,2],["W03","r3",3,0.99,"c",2,177.816,652,2],["S19","en",1,0.99,"d",2.962988543172152,370.609,370,3],["S19","en",2,0.99,"d",3,170.765,607,3],["S19","en",3,1,"d",3,176.859,607,3],["S19","en",0,0.9866198728820008,"d",2.9212845797789675,123.311,356,3],["S19","r3",2,0.99,"d",3,166.609,615,3],["S19","r3",3,1,"d",3,198.028,615,3],["S19","r3",0,0.989847452125257,"d",2.9205565582710715,134.321,355,3],["S19","r3",1,0.9855219477056524,"d",2.9575690897599816,249.155,370,3],["S08","reverse",3,0.01,"b",2,207.856,622,2],["S08","reverse",0,0.32399890508344287,"b",1.9975519648143372,123.24,359,2],["S08","reverse",1,0.01,"b",2.011493817967526,236.958,374,2],["S08","reverse",2,0.04,"b",2,185.088,622,2],["S08","noise",0,0.036842628315907074,"b",1.9989089482914983,121.866,383,2],["S08","noise",1,0.021538558082019005,"b",2.004499891663489,111.73,401,2],["S08","noise",2,0.06,"b",2,172.581,656,2],["S08","noise",3,0.01,"b",2,175.634,656,2],["S19","noise",1,0.981101545304486,"d",2.8865177034852394,132.934,397,3],["S19","noise",2,0.98,"d",3,240.632,649,3],["S19","noise",3,0.99,"d",3,191.8,649,3],["S19","noise",0,0.9893926843295543,"d",2.9208640754168544,122.973,379,3],["W02","noise",2,0.85,"b",1.01,208.654,692,1],["W02","noise",3,0.03,"b",1,180.206,692,1],["W02","noise",0,0.009625431967730297,"b",1.0008616015948761,119.157,438,1],["W02","noise",1,0.6394355894494419,"b",1.028696338718266,114.062,448,1],["S13","en",3,1,"c",1.77,199.734,606,2],["S13","en",0,0.9894769646186942,"c",1.9435440314659986,123.143,355,2],["S13","en",1,0.9810693470400832,"c",2.0136067689393675,194.05,369,2],["S13","en",2,0.97,"c",1.99,240.187,606,2],["S08","en",0,0.2161475480942107,"b",1.983341122373115,126.369,361,2],["S08","en",1,0.04929446026965863,"b",2.0015414631354904,235.842,375,2],["S08","en",2,0.03,"b",2,172.325,612,2],["S08","en",3,0.01,"b",2,191.282,612,2],["W07","r2",1,0.052359656186298585,"c",1.015698393965996,158.872,416,1],["W07","r2",2,0.05,"c",1.01,188.928,652,1],["W07","r2",3,0.01,"c",1,190.786,652,1],["W07","r2",0,0.0021741305771071557,"c",1.0008383036283879,143.106,407,1],["W01","r2",2,0.77,"a",0,169.847,654,0],["W01","r2",3,0.98,"a",0,196.18,654,0],["W01","r2",0,0.9962156858943289,"a",0.0027029026051764845,127.248,409,0],["W01","r2",1,0.8129565916195177,"a",0.006404952001559236,229.036,418,0],["S18","noise",3,0,"c",0,182.857,651,0],["S18","noise",0,0.0036936469512314743,"c",0.042967399869312924,124.465,380,0],["S18","noise",1,0.016061576038080963,"c",0.1285041806211494,126.245,397,0],["S18","noise",2,0.02,"c",0.01,172.767,651,0],["S21","noise",0,0.003973577523508559,"d",0.9720557425747066,177.917,380,1],["S21","noise",1,0.01,"d",1.0391061275399813,159.843,400,1],["S21","noise",2,0.03,"d",1,167.553,647,1],["S21","noise",3,0,"d",1,240.275,647,1],["W04","r2",1,0.025893828491023375,"d",2.9708201334834503,102.844,417,3],["W04","r2",2,0.06,"d",3,174.654,653,3],["W04","r2",3,0.01,"d",3,245.542,653,3],["W04","r2",0,0.002258009980367137,"d",2.9928646078831833,133.955,408,3],["W03","reverse",2,0.97,"c",2,169.301,652,2],["W03","reverse",3,0.99,"c",2,206.355,652,2],["W03","reverse",0,0.9961780520403581,"c",1.9995741329786278,126.711,407,2],["W03","reverse",1,0.99,"c",1.2416273541222027,278.138,416,1],["S04","noise",3,0.01,"a",3,201.217,650,3],["S04","noise",0,0.006403533878675572,"a",2.946205805916665,123.642,379,3],["S04","noise",1,0.01,"a",2.9307366800335815,444.918,396,3],["S04","noise",2,0.02,"a",3,171.483,650,3],["S11","r3",0,0.9784950322963903,"b",0.9941708967276489,128.578,361,1],["S11","r3",1,0.9746150733088718,"b",0.9884835636325843,138.956,376,1],["S11","r3",2,0.97,"b",0.98,198.998,621,1],["S11","r3",3,0.95,"b",0.99,174.416,621,1],["W02","r2",1,0.8230642392877533,"b",1.0100878621015315,182.798,417,1],["W02","r2",2,0.65,"b",1.01,172.75,653,1],["W02","r2",3,0.03,"b",1,178.314,653,1],["W02","r2",0,0.006800713057192602,"b",1.0014297481878855,128.931,408,1],["W03","en",2,0.94,"c",1.99,181.743,637,2],["W03","en",3,0.99,"c",2,176.817,637,2],["W03","en",0,0.9920872760966685,"c",1.999493835845215,130.235,403,2],["W03","en",1,0.9512219332285773,"c",1.66107744341286,113.926,410,2],["S01","r3",3,0.99,"a",0,183.185,614,0],["S01","r3",0,0.9622199912630807,"a",0.049939763862656056,175.777,353,0],["S01","r3",1,0.9367170504090466,"a",0.07749690728951873,139.149,367,0],["S01","r3",2,0.84,"a",0.02,174.173,614,0],["S04","en",0,0.009928576757689761,"a",2.9267150946138076,128.985,358,3],["S04","en",1,0.01,"a",2.972971658064478,256.305,372,3],["S04","en",2,0.02,"a",2.99,168.723,609,3],["S04","en",3,0.01,"a",3,191.76,609,3],["S18","en",1,0.01,"c",0.06321329830728831,236.341,371,0],["S18","en",2,0.01,"c",0.01,171.413,608,0],["S18","en",3,0,"c",0,228.507,608,0],["S18","en",0,0.003738060492177029,"c",0.06059130260886552,131.955,357,0],["S01","r2",2,0.84,"a",0.02,172.266,614,0],["S01","r2",3,0.98,"a",0,220.808,614,0],["S01","r2",0,0.9622199912630807,"a",0.049939763862656056,138.394,353,0],["S01","r2",1,0.9367170504090466,"a",0.07749690728951873,239.202,367,0],["W05","r3",3,0.02,"a",3,251.611,653,3],["W05","r3",0,0.0036568956117602825,"a",2.9964733270442387,120.704,408,3],["W05","r3",1,0.03517933230203954,"a",2.563645181169721,116.047,417,3],["W05","r3",2,0.1,"a",2.99,170.396,653,3],["W08","reverse",0,0.9954622741083666,"d",0.0019476708214922805,129.361,409,0],["W08","reverse",1,0.5595889867605598,"d",0.002847241677656464,130.659,418,0],["W08","reverse",2,0.81,"d",0,175.684,654,0],["W08","reverse",3,0.98,"d",0,202.734,654,0],["W03","r2",1,0.99,"c",1.2416273541222027,126.668,416,1],["W03","r2",2,0.98,"c",2,178.916,652,2],["W03","r2",3,0.99,"c",2,172.283,652,2],["W03","r2",0,0.9961780520403581,"c",1.9995741329786278,132.618,407,2],["W06","r2",2,0.95,"b",2,176.263,654,2],["W06","r2",3,0.99,"b",2,193.576,654,2],["W06","r2",0,0.9948064803088684,"b",1.9999455049879709,130.178,409,2],["W06","r2",1,0.8051387627258794,"b",2.0487856704181806,229.744,418,2],["S21","reverse",3,0.01,"d",1,190.388,613,1],["S21","reverse",0,0.008568729693373137,"d",0.942579029566935,116.321,356,1],["S21","reverse",1,0.01,"d",1.0049004252688765,127.511,373,1],["S21","reverse",2,0.05,"d",1,201.59,613,1],["W08","noise",0,0.9964591154638102,"d",0.002205688637436193,114.521,439,0],["W08","noise",1,0.5811327774895666,"d",0.006585702421095884,128.866,449,0],["W08","noise",2,0.76,"d",0,213.491,693,0],["W08","noise",3,0.98,"d",0,181.431,693,0],["W04","en",1,0.05346917248712362,"d",2.9491890388417423,279.715,411,3],["W04","en",2,0.06,"d",3,168.435,638,3],["W04","en",3,0.01,"d",3,193.74,638,3],["W04","en",0,0.0031305570462028674,"d",2.994283910591767,160.954,404,3],["S13","reverse",2,0.97,"c",2,175.413,616,2],["S13","reverse",3,0.99,"c",1.99,190.855,616,2],["S13","reverse",0,0.9870170071468873,"c",1.9151155522451013,145.046,357,2],["S13","reverse",1,0.9860439483363815,"c",2.014172568326255,229.741,371,2],["W07","noise",3,0.01,"c",1,180.695,691,1],["W07","noise",0,0.0013947734514363397,"c",1.0009302033729721,132.353,437,1],["W07","noise",1,0.02533946927285061,"c",1.0087756764764357,236.975,447,1],["W07","noise",2,0.05,"c",1.01,168.491,691,1],["W07","en",0,0.0035535517649237934,"c",1.0015192300939553,128.101,403,1],["W07","en",1,0.06814092614127987,"c",1.0673081880524216,178.817,410,1],["W07","en",2,0.04,"c",1.01,171.06,637,1],["W07","en",3,0.01,"c",1,239.724,637,1],["S21","r2",1,0.01,"d",1.0049004252688765,219.54,373,1],["S21","r2",2,0.08,"d",1,189.666,613,1],["S21","r2",3,0.01,"d",1,192.193,613,1],["S21","r2",0,0.008568729693373137,"d",0.942579029566935,122.691,356,1],["S01","en",2,0.94,"a",0.06,224.333,608,0],["S01","en",3,0.99,"a",0,175.075,608,0],["S01","en",0,0.9757332520293148,"a",0.11295969466979748,143.679,357,0],["S01","en",1,0.9268224426015089,"a",0.0728355866641884,111.235,371,0],["S18","r3",3,0.01,"c",0,213.705,617,0],["S18","r3",0,0.0038989027558357513,"c",0.05205327951508309,127.156,356,0],["S18","r3",1,0.01,"c",0.04855413696997358,166.845,370,0],["S18","r3",2,0.02,"c",0.02,214.324,617,0],["W01","en",0,0.9938862110956044,"a",0.006858151429590307,124.169,405,0],["W01","en",1,0.8637212397367101,"a",0.008363936864848737,138.417,412,0],["W01","en",2,0.84,"a",0.01,212.146,639,0],["W01","en",3,0.96,"a",0,179.446,639,0],["S11","en",1,0.9872609743596981,"b",1.0415009894029115,150.315,378,1],["S11","en",2,0.99,"b",1.01,184.599,615,1],["S11","en",3,1,"b",1,174.364,615,1],["S11","en",0,0.9888686024582356,"b",1.0252019109020443,120.506,364,1],["W05","r2",2,0.07,"a",2.99,198.876,653,3],["W05","r2",3,0.01,"a",3,169.709,653,3],["W05","r2",0,0.0036568956117602825,"a",2.9964733270442387,122.892,408,3],["W05","r2",1,0.03517933230203954,"a",2.563645181169721,140.064,417,3],["S18","r2",3,0.01,"c",0,180.682,617,0],["S18","r2",0,0.0038989027558357513,"c",0.05205327951508309,147.455,356,0],["S18","r2",1,0.01,"c",0.04855413696997358,98.701,370,0],["S18","r2",2,0.02,"c",0.02,174.511,617,0],["W01","r3",0,0.9962156858943289,"a",0.0027029026051764845,117.758,409,0],["W01","r3",1,0.8129565916195177,"a",0.006404952001559236,135.36,418,0],["W01","r3",2,0.78,"a",0,187.05,654,0],["W01","r3",3,0.98,"a",0,178.706,654,0],["S11","noise",1,0.9793256484946574,"b",0.9654897050956766,112.598,403,1],["S11","noise",2,0.98,"b",0.99,185.048,655,1],["S11","noise",3,0.98,"b",0.99,177.823,655,1],["S11","noise",0,0.9852887040651024,"b",0.9865745890498195,191.343,385,1],["W01","noise",2,0.79,"a",0,171.362,693,0],["W01","noise",3,0.98,"a",0,187.334,693,0],["W01","noise",0,0.9964745730807881,"a",0.002072430360888537,161.668,439,0],["W01","noise",1,0.7740051997139409,"a",0.006401579860298064,249.394,449,0],["W07","reverse",3,0.01,"c",1,175.577,652,1],["W07","reverse",0,0.0021741305771071557,"c",1.0008383036283879,170.668,407,1],["W07","reverse",1,0.052359656186298585,"c",1.015698393965996,140.904,416,1],["W07","reverse",2,0.04,"c",1.01,170.641,652,1],["W02","en",0,0.008038018458202892,"b",1.0019978019963325,169.744,404,1],["W02","en",1,0.9435241254810769,"b",1.0802987854475574,118.796,411,1],["W02","en",2,0.75,"b",1.02,188.97,638,1],["W02","en",3,0.03,"b",1,302.189,638,1],["W08","r2",1,0.5595889867605598,"d",0.002847241677656464,114.69,418,0],["W08","r2",2,0.77,"d",0,169.855,654,0],["W08","r2",3,0.98,"d",0,235.802,654,0],["W08","r2",0,0.9954622741083666,"d",0.0019476708214922805,125.839,409,0],["W05","en",2,0.1,"a",2.98,172.619,638,3],["W05","en",3,0.02,"a",3,216.886,638,3],["W05","en",0,0.00652608647575413,"a",2.9939496663156104,121.769,404,3],["W05","en",1,0.09031353880756138,"a",2.5932875138141105,122.701,411,3],["W04","r3",3,0.01,"d",3,176.032,653,3],["W04","r3",0,0.002258009980367137,"d",2.9928646078831833,148.656,408,3],["W04","r3",1,0.025893828491023375,"d",2.9708201334834503,267.07,417,3],["W04","r3",2,0.05,"d",3,176.642,653,3],["S04","reverse",0,0.01123658746378157,"a",2.915297750947523,111.44,355,3],["S04","reverse",1,0.018574836567204517,"a",2.958019883091205,106.465,369,3],["S04","reverse",2,0.02,"a",3,212.552,616,3],["S04","reverse",3,0.01,"a",3,207.895,616,3],["W02","reverse",1,0.8230642392877533,"b",1.0100878621015315,221.033,417,1],["W02","reverse",2,0.66,"b",1.01,174.189,653,1],["W02","reverse",3,0.03,"b",1,175.317,653,1],["W02","reverse",0,0.006800713057192602,"b",1.0014297481878855,113.509,408,1],["S11","reverse",2,0.96,"b",0.97,232.353,621,1],["S11","reverse",3,0.96,"b",0.99,189.167,621,1],["S11","reverse",0,0.9784950322963903,"b",0.9941708967276489,114.028,361,1],["S11","reverse",1,0.9746150733088718,"b",0.9884835636325843,135.324,376,1],["S01","noise",3,0.98,"a",0,181.859,648,0],["S01","noise",0,0.9634389032120992,"a",0.03446530361802786,146.806,377,0],["S01","noise",1,0.8203178603666138,"a",0.07633109588720972,133.418,394,0],["S01","noise",2,0.69,"a",0.02,186.435,648,0],["S19","reverse",0,0.989847452125257,"d",2.9205565582710715,121.983,355,3],["S19","reverse",1,0.9855219477056524,"d",2.9575690897599816,275.799,370,3],["S19","reverse",2,0.99,"d",3,180.661,615,3],["S19","reverse",3,1,"d",3,181.666,615,3],["S04","r3",1,0.018574836567204517,"a",2.958019883091205,137.242,369,3],["S04","r3",2,0.02,"a",3,179.24,616,3],["S04","r3",3,0.01,"a",3,175.564,616,3],["S04","r3",0,0.01123658746378157,"a",2.915297750947523,121.683,355,3],["W05","noise",2,0.06,"a",2.99,172.448,692,3],["W05","noise",3,0.01,"a",3,184.151,692,3],["W05","noise",0,0.0021537316700734194,"a",2.9966235824651357,118.989,438,3],["W05","noise",1,0.10260617643879191,"a",2.0227033726660024,117.744,448,2],["S19","r2",3,1,"d",3,197.806,615,3],["S19","r2",0,0.989847452125257,"d",2.9205565582710715,198.149,355,3],["S19","r2",1,0.9855219477056524,"d",2.9575690897599816,176.716,370,3],["S19","r2",2,0.98,"d",3,173.592,615,3],["S13","noise",0,0.987642783284219,"c",1.9299384049992578,148.902,381,2],["S13","noise",1,0.980115398875727,"c",2.0088885679023285,273.356,398,2],["S13","noise",2,0.98,"c",2,172.632,650,2],["S13","noise",3,1,"c",1.98,186.283,650,2],["S08","r2",1,0.01,"b",2.011493817967526,108.975,374,2],["S08","r2",2,0.04,"b",2,172.593,622,2],["S08","r2",3,0.01,"b",2,173.003,622,2],["S08","r2",0,0.32399890508344287,"b",1.9975519648143372,114.548,359,2],["W06","en",2,0.96,"b",2,178.581,639,2],["W06","en",3,0.98,"b",2,191.744,639,2],["W06","en",0,0.9934605074511345,"b",1.9994197235661282,118.019,405,2],["W06","en",1,0.99,"b",2.0847829537289746,234.184,412,2],["S21","en",3,0.03,"d",1,179.644,604,1],["S21","en",0,0.015554945055680855,"d",1.0284931603876808,121.805,353,1],["S21","en",1,0.01,"d",1.0323760446048045,255.88,367,1],["S21","en",2,0.03,"d",1.01,175.115,604,1],["S01","reverse",0,0.9622199912630807,"a",0.049939763862656056,112.813,353,0],["S01","reverse",1,0.9367170504090466,"a",0.07749690728951873,195.887,367,0],["S01","reverse",2,0.84,"a",0.02,174.916,614,0],["S01","reverse",3,0.99,"a",0,172.17,614,0],["W07","r3",1,0.052359656186298585,"c",1.015698393965996,183.423,416,1],["W07","r3",2,0.04,"c",1.01,179.752,652,1],["W07","r3",3,0.01,"c",1,205.563,652,1],["W07","r3",0,0.0021741305771071557,"c",1.0008383036283879,116.827,407,1],["W04","noise",2,0.09,"d",3,170.888,692,3],["W04","noise",3,0.01,"d",3,178.604,692,3],["W04","noise",0,0.001713888006788406,"d",2.9964648585896962,120.002,438,3],["W04","noise",1,0.019712969383231468,"d",2.9679424228305504,227.345,448,3],["S11","r2",3,0.98,"b",0.99,177.149,621,1],["S11","r2",0,0.9784950322963903,"b",0.9941708967276489,133.144,361,1],["S11","r2",1,0.9746150733088718,"b",0.9884835636325843,218.883,376,1],["S11","r2",2,0.97,"b",0.98,172.971,621,1]],"timeline":[["T03","base",0,0.9935812441065102,"c",1.0037006078795288,215.857,640,1],["T03","base",1,0.3799619777020453,"c",1.057393188780881,282.235,658,1],["T03","base",2,0.73,"c",1.11,183.255,915,1],["T03","base",3,0.93,"c",1,257.49,915,1],["T12","base",1,0.48389446543606557,"c",2.8183390641683874,250.189,707,3],["T12","base",2,0.29,"c",2.94,172.418,960,3],["T12","base",3,0.03,"c",2.99,193.738,960,3],["T12","base",0,0.010996316668627786,"c",2.9973976687864403,117.758,689,3],["T07","base",2,0.03,"b",0.03,173.249,863,0],["T07","base",3,0.01,"b",0.01,175.366,863,0],["T07","base",0,0.003092433961602075,"b",0.00783207122352881,122.442,594,0],["T07","base",1,0.41537234434744513,"b",0.06795771288839587,216.934,612,0],["T23","base",3,0.17,"d",2,181.117,938,2],["T23","base",0,0.9941037512715606,"d",2.0012047102646493,130.051,665,2],["T23","base",1,0.4583750994617799,"d",2.1464567605526814,215.893,683,2],["T23","base",2,0.69,"d",2.06,160.06,938,2],["T24","base",0,0.004957538659836199,"b",1.0032906289500363,122.393,642,1],["T24","base",1,0.4672157183661121,"b",1.1077308758416562,97.582,659,1],["T24","base",2,0.6,"b",1.1,153.691,909,1],["T24","base",3,0.01,"b",1.01,155.568,909,1],["T09","base",1,0.44415627302167976,"b",2.7011499667572574,134.596,705,3],["T09","base",2,0.79,"b",2.9,182.932,962,3],["T09","base",3,1,"b",2.99,177.114,962,3],["T09","base",0,0.9984019873624552,"b",2.99772354135696,121.493,686,3],["T17","base",2,0.77,"d",2.03,238.273,938,2],["T17","base",3,1,"d",2,188.993,938,2],["T17","base",0,0.9985317639019212,"d",2.0027491943650566,114.017,666,2],["T17","base",1,0.5456206790233672,"d",2.0106874050689205,107.605,684,2],["T11","base",3,1,"c",0.01,181.975,863,0],["T11","base",0,0.9982873091947582,"c",0.010468681227601365,121.256,593,0],["T11","base",1,0.5255849286798931,"c",0.05559338248933855,228.753,613,0],["T11","base",2,0.21,"c",0.14,213.563,863,0],["T19","base",0,0.007896017803130654,"a",0.006443050445930782,115.802,594,0],["T19","base",1,0.4302864868411878,"a",0.10466595804250799,243.714,612,0],["T19","base",2,0.65,"a",0.05,163.562,863,0],["T19","base",3,0.03,"a",0.02,173.037,863,0],["T15","base",1,0.4843808379874193,"c",2.7722435620482897,284.226,706,3],["T15","base",2,0.33,"c",2.91,166.51,960,3],["T15","base",3,0.99,"c",3,211.492,960,3],["T15","base",0,0.9963607280545482,"c",2.9955196224246508,112.776,687,3],["T18","base",2,0.29,"a",2,162.151,939,2],["T18","base",3,0.01,"a",2,246.481,939,2],["T18","base",0,0.002935112994636922,"a",2.0023727699895932,127.223,663,2],["T18","base",1,0.493656496207066,"a",1.9910526965757844,267.584,681,2],["T01","base",3,0.95,"c",1,224.867,909,1],["T01","base",0,0.9922405424997797,"c",1.004362571257531,114.672,641,1],["T01","base",1,0.560328078428072,"c",1.0327723597449703,125.428,659,1],["T01","base",2,0.97,"c",1.72,165.29,909,2],["T10","base",0,0.003670938719288243,"a",0.0094093014805189,129.736,596,0],["T10","base",1,0.45628580362551346,"a",0.052845768962325984,511.638,614,0],["T10","base",2,0.28,"a",0.09,173.101,861,0],["T10","base",3,0.04,"a",0.01,173.897,861,0],["T02","base",1,0.4193491582699611,"d",0.051867633519654864,227.218,612,0],["T02","base",2,0.77,"d",0.12,176.234,861,0],["T02","base",3,0.02,"d",0,213.076,861,0],["T02","base",0,0.0036905234588054097,"d",0.007423865870159994,126.929,594,0],["T16","base",2,0.81,"b",1.09,178.855,911,1],["T16","base",3,0.99,"b",1.01,217.304,911,1],["T16","base",0,0.998959586305331,"b",1.004271300010705,111.723,641,1],["T16","base",1,0.5589204342685328,"b",1.043332876170287,91.347,658,1],["T05","base",3,1,"d",3,172.076,962,3],["T05","base",0,0.9988062458815298,"d",2.9971149396305377,119.919,688,3],["T05","base",1,0.3892556263131091,"d",2.761602734665664,235.961,706,3],["T05","base",2,0.83,"d",2.85,223.239,962,3],["T04","base",0,0.0038974803878841485,"b",1.0032489677843401,123.427,642,1],["T04","base",1,0.3561719150183295,"b",1.0620134510072827,135.34,660,1],["T04","base",2,0.73,"b",1.05,156.087,911,1],["T04","base",3,0.01,"b",1,199.864,911,1],["T13","base",1,0.3968055431914515,"b",1.868605692047668,133.881,681,2],["T13","base",2,0.93,"b",1.99,189.293,935,2],["T13","base",3,0.4,"b",2,177.727,935,2],["T13","base",0,0.9920663892351307,"b",2.00221352839335,126.102,663,2],["T08","base",2,0.9,"a",1.99,172.098,934,2],["T08","base",3,0.06,"a",2,177.047,934,2],["T08","base",0,0.014892029033389452,"a",2.0002106536192295,115.009,665,2],["T08","base",1,0.4896562143602073,"a",2.009807192328418,116.267,682,2],["T20","base",3,0.01,"d",1.01,167.134,913,1],["T20","base",0,0.005520976085448152,"d",1.0036952372022543,114.202,640,1],["T20","base",1,0.44661764955017774,"d",1.090467490111969,100.893,658,1],["T20","base",2,0.48,"d",1.5,224.901,913,1],["T06","base",0,0.9983091644562969,"d",2.9970824483543708,112.672,687,3],["T06","base",1,0.5710873400340577,"d",2.890061436441635,204.849,705,3],["T06","base",2,0.88,"d",2.84,177.804,962,3],["T06","base",3,1,"d",3,182.786,962,3],["T14","base",1,0.46292174613047904,"a",2.0458667747127253,130.315,704,2],["T14","base",2,0.38,"a",2.92,157.557,962,3],["T14","base",3,0.06,"a",2.99,184.126,962,3],["T14","base",0,0.00899654395459657,"a",2.995741715908672,118.628,687,3],["T22","base",2,0.7,"a",2.13,163.399,938,2],["T22","base",3,0.97,"a",2,191.985,938,2],["T22","base",0,0.9981981169133916,"a",2.0034774088860416,221.294,663,2],["T22","base",1,0.47955289294279746,"a",1.9290044268779902,253.875,680,2],["T21","base",3,0.03,"c",0.01,182.152,861,0],["T21","base",0,0.00278575779469545,"c",0.008117037007493166,119.797,594,0],["T21","base",1,0.5849685031203228,"c",0.04321252286979731,261.115,613,0],["T21","base",2,0.8,"c",0.3,186.282,861,0]],"contrast":[["T13D46","base",0,0.012133995643079739,"b",2.00078310639,142.473,663,2],["T13D46","base",1,0.42412674847651616,"b",2.019238658643552,310.29,681,2],["T13D46","base",2,0.78,"b",1.97,175.411,935,2],["T13D46","base",3,0.05,"b",2,198.585,935,2],["T13N44","base",1,0.4879728075869277,"b",1.9002469169104668,167.572,681,2],["T13N44","base",2,0.88,"b",1.99,177.76,935,2],["T13N44","base",3,0.97,"b",2,184.981,935,2],["T13N44","base",0,0.9985957875674595,"b",2.001707637577738,123.523,663,2],["T13D44","base",2,0.73,"b",2.02,168.547,935,2],["T13D44","base",3,0.99,"b",2,189.958,935,2],["T13D44","base",0,0.997825848708493,"b",2.0006572224576784,130.553,663,2],["T13D44","base",1,0.4196764012381702,"b",1.9892770725045468,275.827,681,2],["T23D45","base",3,0.52,"d",2,195.646,938,2],["T23D45","base",0,0.9900792186853747,"d",2.001614503114626,187.46,665,2],["T23D45","base",1,0.5286631795460955,"d",2.091014942278656,250.879,683,2],["T23D45","base",2,0.77,"d",2.04,167.473,938,2],["T23D44","base",0,0.9984320891410566,"d",2.0016072288867512,159.677,665,2],["T23D44","base",1,0.44817540444317033,"d",2.031886867868091,179.797,683,2],["T23D44","base",2,0.55,"d",2.01,176.054,938,2],["T23D44","base",3,0.99,"d",2,186.385,938,2],["T13D45","base",1,0.415535679784167,"b",1.9800424922364495,193.545,681,2],["T13D45","base",2,0.94,"b",2.06,170.839,935,2],["T13D45","base",3,0.87,"b",2,177.482,935,2],["T13D45","base",0,0.9869781846679103,"b",2.0002676849267895,117.288,663,2],["T13N45","base",2,0.96,"b",2.01,174.323,935,2],["T13N45","base",3,0.7,"b",2,211.329,935,2],["T13N45","base",0,0.9920663892351307,"b",2.00221352839335,109.107,663,2],["T13N45","base",1,0.3968055431914515,"b",1.868605692047668,135.618,681,2],["T23N45","base",3,0.27,"d",2,181.218,938,2],["T23N45","base",0,0.9941037512715606,"d",2.0012047102646493,122.523,665,2],["T23N45","base",1,0.4583750994617799,"d",2.1464567605526814,110.009,683,2],["T23N45","base",2,0.6,"d",2.04,177.239,938,2],["T23D46","base",0,0.013202377513152409,"d",2.0023598678426207,116.153,665,2],["T23D46","base",1,0.5005628881685258,"d",2.0561034366901203,245.499,683,2],["T23D46","base",2,0.74,"d",2.02,167.151,938,2],["T23D46","base",3,0.15,"d",2,180.742,938,2],["T23N46","base",1,0.5190719210277654,"d",2.2284436016532796,222.386,683,2],["T23N46","base",2,0.64,"d",2.06,170.904,938,2],["T23N46","base",3,0.1,"d",2,199.646,938,2],["T23N46","base",0,0.01611771229695351,"d",2.002362391043637,125.024,665,2],["T13N46","base",2,0.69,"b",2.01,178.396,935,2],["T13N46","base",3,0.02,"b",2,175.564,935,2],["T13N46","base",0,0.0071572298915704895,"b",2.0017620292081744,117.846,663,2],["T13N46","base",1,0.3786472707903355,"b",1.9891163474752915,128.678,681,2],["T23N44","base",3,0.87,"d",2.01,181.289,938,2],["T23N44","base",0,0.9973109748956204,"d",2.0015613401299506,122.044,665,2],["T23N44","base",1,0.43472554500555943,"d",2.025556010827244,111.337,683,2],["T23N44","base",2,0.54,"d",2.04,235.086,938,2]],"repeat":[["T13","check8",0,0.9920663892351307,"b",2.00221352839335,198.79,663,2],["T13","check8",1,0.3968055431914515,"b",1.868605692047668,163.649,681,2],["T13","check8",2,0.92,"b",2,171.298,935,2],["T13","check8",3,0.27,"b",2,233.572,935,2],["T23","check6",1,0.4583750994617799,"d",2.1464567605526814,209.141,683,2],["T23","check6",2,0.49,"d",2.04,169.488,938,2],["T23","check6",3,0.17,"d",2,196.244,938,2],["T23","check6",0,0.9941037512715606,"d",2.0012047102646493,126.71,665,2],["T13","check6",2,0.93,"b",1.98,182.164,935,2],["T13","check6",3,0.63,"b",2,195.741,935,2],["T13","check6",0,0.9920663892351307,"b",2.00221352839335,153.558,663,2],["T13","check6",1,0.3968055431914515,"b",1.868605692047668,303.3,681,2],["T23","check1",3,0.2,"d",2,180.637,938,2],["T23","check1",0,0.9941037512715606,"d",2.0012047102646493,163.484,665,2],["T23","check1",1,0.4583750994617799,"d",2.1464567605526814,272.953,683,2],["T23","check1",2,0.48,"d",2.04,176.915,938,2],["T23","check4",0,0.9941037512715606,"d",2.0012047102646493,128.908,665,2],["T23","check4",1,0.4583750994617799,"d",2.1464567605526814,214.659,683,2],["T23","check4",2,0.69,"d",2.01,177.905,938,2],["T23","check4",3,0.26,"d",2,175.161,938,2],["T23","check7",1,0.4583750994617799,"d",2.1464567605526814,330.331,683,2],["T23","check7",2,0.66,"d",2.03,172.616,938,2],["T23","check7",3,0.45,"d",2,200.498,938,2],["T23","check7",0,0.9941037512715606,"d",2.0012047102646493,158.038,665,2],["T13","check7",2,0.96,"b",1.98,175.163,935,2],["T13","check7",3,0.65,"b",2,177.538,935,2],["T13","check7",0,0.9920663892351307,"b",2.00221352839335,181.966,663,2],["T13","check7",1,0.3968055431914515,"b",1.868605692047668,170.869,681,2],["T13","check10",3,0.44,"b",2,194.042,935,2],["T13","check10",0,0.9920663892351307,"b",2.00221352839335,180.469,663,2],["T13","check10",1,0.3968055431914515,"b",1.868605692047668,118.55,681,2],["T13","check10",2,0.92,"b",1.99,171.119,935,2],["T13","check1",0,0.9920663892351307,"b",2.00221352839335,191.281,663,2],["T13","check1",1,0.3968055431914515,"b",1.868605692047668,177.527,681,2],["T13","check1",2,0.92,"b",1.98,204.593,935,2],["T13","check1",3,0.57,"b",2,198.193,935,2],["T23","check3",1,0.4583750994617799,"d",2.1464567605526814,235.116,683,2],["T23","check3",2,0.46,"d",2.06,166.903,938,2],["T23","check3",3,0.6,"d",2,204.041,938,2],["T23","check3",0,0.9941037512715606,"d",2.0012047102646493,120.109,665,2],["T23","check8",2,0.63,"d",2.01,172.758,938,2],["T23","check8",3,0.33,"d",2,179.759,938,2],["T23","check8",0,0.9941037512715606,"d",2.0012047102646493,117.818,665,2],["T23","check8",1,0.4583750994617799,"d",2.1464567605526814,244.444,683,2],["T13","check9",3,0.53,"b",2,180.715,935,2],["T13","check9",0,0.9920663892351307,"b",2.00221352839335,122.396,663,2],["T13","check9",1,0.3968055431914515,"b",1.868605692047668,238.526,681,2],["T13","check9",2,0.91,"b",1.99,170.034,935,2],["T13","check3",0,0.9920663892351307,"b",2.00221352839335,114.957,663,2],["T13","check3",1,0.3968055431914515,"b",1.868605692047668,126.661,681,2],["T13","check3",2,0.9,"b",1.99,214.169,935,2],["T13","check3",3,0.51,"b",2,174.367,935,2],["T13","check5",1,0.3968055431914515,"b",1.868605692047668,327.142,681,2],["T13","check5",2,0.89,"b",2,176.845,935,2],["T13","check5",3,0.29,"b",2,183.284,935,2],["T13","check5",0,0.9920663892351307,"b",2.00221352839335,164.044,663,2],["T13","check4",2,0.96,"b",2.01,175.892,935,2],["T13","check4",3,0.47,"b",2,191.837,935,2],["T13","check4",0,0.9920663892351307,"b",2.00221352839335,145.159,663,2],["T13","check4",1,0.3968055431914515,"b",1.868605692047668,228.472,681,2],["T23","check5",3,0.14,"d",2,180.982,938,2],["T23","check5",0,0.9941037512715606,"d",2.0012047102646493,115.107,665,2],["T23","check5",1,0.4583750994617799,"d",2.1464567605526814,126.123,683,2],["T23","check5",2,0.68,"d",2.01,171.021,938,2],["T23","check2",0,0.9941037512715606,"d",2.0012047102646493,129.545,665,2],["T23","check2",1,0.4583750994617799,"d",2.1464567605526814,316.346,683,2],["T23","check2",2,0.62,"d",2.03,168.571,938,2],["T23","check2",3,0.23,"d",2,178.649,938,2],["T23","check9",1,0.4583750994617799,"d",2.1464567605526814,193.505,683,2],["T23","check9",2,0.7,"d",2.04,176.672,938,2],["T23","check9",3,0.44,"d",2,174.191,938,2],["T23","check9",0,0.9941037512715606,"d",2.0012047102646493,143.047,665,2],["T13","check2",2,0.96,"b",2.05,172.643,935,2],["T13","check2",3,0.67,"b",2,189.318,935,2],["T13","check2",0,0.9920663892351307,"b",2.00221352839335,122.073,663,2],["T13","check2",1,0.3968055431914515,"b",1.868605692047668,282.941,681,2],["T23","check10",3,0.48,"d",2,168.355,938,2],["T23","check10",0,0.9941037512715606,"d",2.0012047102646493,118.909,665,2],["T23","check10",1,0.4583750994617799,"d",2.1464567605526814,230.28,683,2],["T23","check10",2,0.56,"d",2.01,168.709,938,2]]}</script>
+<script>
+(() => {
+  'use strict';
+  const data = JSON.parse(document.getElementById('observations').textContent);
+  const $ = id => document.getElementById(id);
+  const node = (name, cls, text) => {
+    const el = document.createElement(name);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  const models = [0, 3, 2, 1];
+  const names = ['Decision 2', 'Decision 1', 'jev-latest', 'jev-preview'];
+  const cases = new Map(data.cases.map(c => [c.id, c]));
+  const specs = new Map(data.prompts.map(q => [q.domain, q]));
+  const rows = ['main', 'timeline', 'contrast', 'repeat'].flatMap(batch =>
+    data[batch].map(values => {
+      const r = Object.fromEntries(data.fields.map((name, j) => [name, values[j]]));
+      const {gold} = cases.get(r.id);
+      const answer = [Number(r.noul >= 0.5), r.choice, Math.round(r.score)];
+      const checks = answer.map((v, j) => v === gold[j]);
+      const group = batch === 'main' ? (r.variant === 'base' ? r.id[0] : r.variant)
+        : batch === 'timeline' ? 'T' : batch === 'repeat' ? r.id : 'contrast';
+      return {...r, gold, batch, group, answer, passed: [checks.every(Boolean), ...checks]};
+    }));
+  const eachModel = test => models.map(m => rows.filter(r => r.modelIndex === m && test(r)));
+  const baseline = eachModel(r => r.batch === 'main' && r.variant === 'base');
+  const primary = eachModel(r => r.batch === 'main');
+  const timed = eachModel(r => r.batch === 'timeline');
+  const count = (xs, dim) => xs.filter(x => x.passed[dim]).length;
+  const mean = (xs, f) => xs.reduce((v, x) => v + f(x), 0) / xs.length;
+  const quantile = (xs, q) => xs.map(x => x.ms).sort((a,b) => a-b)[Math.ceil(q*xs.length)-1];
+  const hits = xs => count(xs, 0);
+  const ratio = n => v => v + ' / ' + n + '　' + (100*v/n).toFixed(1) + '%';
+  const millis = v => v.toFixed(2) + ' ms';
+  const charts = {
+    result: [
+      ['主測通過率', '客服與出貨 · 48 案，越高越好', baseline.map(hits), ratio(48), 48],
+      ['時序加測通過率', '亂序工單 · 24 案，越高越好', timed.map(hits), ratio(24), 24],
+      ['延遲中位數', '主測含變體 · 128 次，越低越好', primary.map(xs => quantile(xs, .5)), millis]
+    ],
+    quality: [
+      ['二元機率誤差', 'Brier 分數 · 越低越好', baseline.map(xs => mean(xs, x => (x.noul-x.gold[0])**2)), v => v.toFixed(5)],
+      ['分級誤差', '平均絕對誤差 · 越低越好', baseline.map(xs => mean(xs, x => Math.abs(x.score-x.gold[2]))), v => v.toFixed(4)+' 級'],
+      ['分流正確率', '四選一分類 · 越高越好', baseline.map(xs => count(xs, 2)), ratio(48), 48]
+    ],
+    performance: [
+      ['延遲 P50', '主測含變體 · 128 次，越低越好', primary.map(xs => quantile(xs, .5)), millis],
+      ['延遲 P95', '主測含變體 · 128 次，越低越好', primary.map(xs => quantile(xs, .95)), millis],
+      ['輸入用量', '全程 · 每款 184 次，單位為 token', eachModel(() => true).map(xs => xs.reduce((s, x) => s+x.inputTokens, 0)), v => v.toLocaleString('en-US')]
+    ]
+  };
+  const notes = {
+    result:'每案三題全對才算通過。主測與加測分開計分，延遲包含讀取和解析回應。',
+    quality:'只比較 48 案主測。二元機率與分級都採用原始數值，分流則比對模型選中的答案。',
+    performance:'P95 表示至少 95% 的請求在該時間內完成。供應商的 token 計算方式可能不同，用量無法直接換算成費用。'
+  };
+  function renderCharts(key) {
+    const figures = charts[key].map(([title, subtitle, values, format, limit]) => {
+      const fig = node('figure', 'plot');
+      fig.append(node('figcaption', '', title), node('div', 'sub', subtitle));
+      const end = limit || Math.max(...values) || 1;
+      const best = limit ? Math.max(...values) : Math.min(...values);
+      models.forEach((m, j) => {
+        const line = node('div', 'plotline'+(values[j] === best ? ' best' : ''));
+        line.append(node('span','',names[m]), node('b','',format(values[j])));
+        const track = node('div','track');
+        track.setAttribute('aria-hidden','true');
+        const bar = node('span');
+        bar.style.width = (100*values[j]/end) + '%';
+        track.append(bar);
+        fig.append(line, track);
+      });
+      return fig;
+    });
+    $('overview').replaceChildren(...figures);
+    $('definitions').textContent = notes[key]+' 各圖從零起算，深色標示最高通過率或最低數值。';
+    document.querySelectorAll('[data-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === key));
+    });
+  }
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => renderCharts(b.dataset.view)));
+  renderCharts('result');
+  const widths = [320, 395, 465, 760].map(w => matchMedia('(max-width:'+w+'px)'));
+  let samples = [], selected = 0, dim = 0;
+  const meaning = {
+    S: [['不轉接','轉真人'], ['帳務','物流','商品','帳號']],
+    W: [['不免運','免運'], ['冷藏','超長','急件','一般']],
+    T: [['逾時','準時'], ['帳務','物流','商品','帳號']]
+  };
+  const label = r => r.batch === 'repeat' ? r.id+' 第 '+r.variant.slice(5)+' 次重送' : r.id;
+  const failed = col => col.some(r => !r.passed[dim]);
+  function showCase(index) {
+    selected = index;
+    $('miss').disabled = !samples.some((c,i) => i !== index && failed(c));
+    const col = samples[index];
+    const r = col[0], group = r.id[0], prompt = specs.get(group), raw = cases.get(r.id);
+    const [binary, classes] = meaning[group];
+    const route = code => classes['abcd'.indexOf(code)];
+    const input = r.variant === 'en' ? raw.en : raw.text+(r.variant === 'noise' ? prompt.noise : '');
+    const title = r.batch === 'contrast' ? r.id+' · '+(r.id[3]==='D'?'日間':'跨日')+' '+r.id.slice(4)+' 分鐘' : label(r);
+    $('case-name').textContent = title;
+    const details = node('details');
+    details.append(node('summary','',group === 'T' ? '展開原始工單與判分規則' : '展開判分規則'));
+    const state = node('p','raw-text',input);
+    if (group === 'T') details.append(state);
+    for (const q of Object.values(prompt.questions)) {
+      const options = q.type === 'score' ? q.criteria.map((s,i) => i+' 級 '+s)
+        : q.type === 'choice' ? Object.entries(q.criteria).map(([k,v]) => k+' '+v) : [];
+      if (q.type === 'choice' && r.variant === 'reverse') options.reverse();
+      details.append(node('p','',q.instructions+(options.length ? '\n'+options.join(' ／ ') : '')));
+    }
+    const correct = node('p','gold','標準答案　'+binary[r.gold[0]]+'　／　'+route(r.gold[1])+'　／　第 '+r.gold[2]+' 級');
+    const answers = node('div','answers');
+    col.forEach(x => {
+      const panel = node('div','answer');
+      panel.append(node('strong','',names[x.modelIndex]));
+      const labels = ['判是機率','分流','評分','延遲'];
+      const values = [x.noul.toFixed(4),route(x.choice),x.score.toFixed(3),millis(x.ms)];
+      labels.forEach((k,j) => {
+        const wrong = j<3 && !x.passed[j+1];
+        const item = node('div', wrong ? 'wrong' : '');
+        item.append(node('span','',k),node('b','',(wrong ? '× ' : '')+values[j]));
+        panel.append(item);
+      });
+      answers.append(panel);
+    });
+    const binaryMeaning = node('p','caption','判是機率 ≥ 0.50 表示「'+binary[1]+'」。評分四捨五入後比對級數，× 標出答錯的欄位。');
+    $('detail').replaceChildren(...(group === 'T' ? [] : [state]), details, correct, answers, binaryMeaning);
+    $('heat').querySelectorAll('.stripe').forEach((b,j) => b.setAttribute('aria-pressed', String(j===index)));
+  }
+  function renderHeat(target, preserve=false) {
+    const suite = $('suite').value;
+    dim = Number($('dimension').value);
+    const group = rows.filter(r => r.group===suite);
+    const items = [...new Set(group.map(r => r.id+'|'+r.variant))].sort((a,b) => a.localeCompare(b,'en',{numeric:true}));
+    samples = items.map(key => models.map(m => group.find(r => r.id+'|'+r.variant===key && r.modelIndex===m)));
+    const bad = samples.filter(failed).length;
+    const repeat = suite === 'T13' || suite === 'T23';
+    $('map-note').textContent = '每款 '+samples.length+(repeat?' 次重送':' 筆')+'，其中 '+bad+' 欄有誤。選取任一欄查看四款作答。';
+    const heat = $('heat');
+    heat.replaceChildren();
+    // Split the grid into equal bands while keeping every model label visible.
+    const usable = heat.clientWidth - (widths[3].matches ? 124 : 152);
+    const size = [24,16,12,10,8,6,5,4].find(n =>
+      n <= samples.length && samples.length % n === 0 && n*22 <= usable
+    ) || samples.length;
+    for(let start=0;start<samples.length;start+=size){
+      const titles = node('div','models');
+      titles.append(node('div','',repeat?'次序 ／ 答對':'欄號 ／ 答對'));
+      models.forEach((m,j) => {
+        const row = node('span','',names[m]);
+        row.append(node('b','',count(samples.map(c=>c[j]),dim)+'/'+samples.length));
+        titles.append(row);
+      });
+      const columns = node('div','columns');
+      columns.style.setProperty('--count', size);
+      samples.slice(start,start+size).forEach((col,j) => {
+        const i = start+j;
+        const button = node('button','stripe');
+        button.type = 'button';
+        const missed = col.filter(r=>!r.passed[dim]).map(r=>names[r.modelIndex]);
+        button.title = label(col[0])+'　'+(missed.length ? missed.join('、')+' 答錯' : '四款全對');
+        button.setAttribute('aria-label',button.title);
+        button.append(node('span','tick',String(i+1).padStart(2,'0')));
+        col.forEach(r=>button.append(node('span','tile'+(r.passed[dim]?'':' miss'),r.passed[dim]?'':'×')));
+        button.addEventListener('click',()=>showCase(i));
+        columns.append(button);
+      });
+      heat.append(titles,columns);
+    }
+    const focus = target ? samples.findIndex(col=>col[0].id===target) : samples.findIndex(failed);
+    showCase(preserve ? selected : Math.max(0,focus));
+  }
+  $('suite').addEventListener('change',()=>renderHeat());
+  $('dimension').addEventListener('change',()=>renderHeat());
+  widths.forEach(media => media.addEventListener('change',()=>renderHeat(null,true)));
+  $('prev').addEventListener('click',()=>showCase((selected+samples.length-1)%samples.length));
+  $('next').addEventListener('click',()=>showCase((selected+1)%samples.length));
+  $('miss').addEventListener('click',()=>{
+    for(let d=1;d<=samples.length;d++){
+      const i = (selected+d)%samples.length;
+      if(failed(samples[i])){showCase(i);break;}
+    }
+  });
+  document.querySelectorAll('.ledger button').forEach(b=>b.addEventListener('click',()=>{
+    $('suite').value=b.dataset.case[0];
+    $('dimension').value='0';
+    renderHeat(b.dataset.case);
+    $('explore').scrollIntoView();
+    $('heat').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  }));
+  renderHeat();
+  const dots = node('div','spread-grid');
+  for (const id of ['T13','T23']) {
+    const fig = node('figure');
+    fig.append(node('figcaption','',id+'　10 次重送中的準時判定'));
+    models.forEach(m => {
+      const xs = rows.filter(r=>r.group===id && r.modelIndex===m);
+      const row = node('div','trace');
+      const axis = node('div','trace-axis');
+      xs.forEach((x,j) => {
+        const dot = node('i',x.noul<.5?'low':'');
+        dot.style.left = 'calc('+100*x.noul+'% - 3px)';
+        dot.style.top = (j%3)*8+1+'px';
+        dot.title = label(x)+'　'+x.noul.toFixed(4);
+        axis.append(dot);
+      });
+      axis.setAttribute('role','img');
+      axis.setAttribute('aria-label',names[m]+' 的準時機率 '+xs.map(x=>x.noul.toFixed(4)).join('、'));
+      row.append(node('span','',names[m]),axis,node('b','',count(xs,1)+'/10'));
+      fig.append(row);
+    });
+    dots.append(fig);
+  }
+  $('spread').append(dots,node('p','trace-legend','每點代表一次重送，機率由左到右為 0 至 1。虛線是 0.50，左側判成逾時，右側判成準時。相同機率的點可能重疊，右欄為判準時次數。'));
+})();
+
+(function(){
+  var links = Array.prototype.slice.call(document.querySelectorAll('.sidetoc a'));
+  if(!links.length) return;
+  var map = {};
+  links.forEach(function(a){
+    var h = a.getAttribute('href') || '';
+    if(h.charAt(0) === '#') map[h.slice(1)] = a;
+  });
+  function setActive(id){
+    links.forEach(function(a){ a.classList.remove('active'); a.removeAttribute('aria-current'); });
+    if(id && map[id]){ map[id].classList.add('active'); map[id].setAttribute('aria-current','true'); }
+  }
+  var secs = Array.prototype.slice.call(document.querySelectorAll('main section[id]'));
+  var nav = document.querySelector('.sidetoc');
+  if(!secs.length) return;
+  var LINE = 140;   /* 判定線：視窗頂端下方 140px */
+  function compute(){
+    var cur = null, i, r, de = document.documentElement;
+    for(i = 0; i < secs.length; i++){
+      r = secs[i].getBoundingClientRect();
+      if(r.top <= LINE && r.bottom > LINE){ cur = secs[i].id; break; }
+    }
+    if(!cur){
+      for(i = 0; i < secs.length; i++){
+        if(secs[i].getBoundingClientRect().top <= LINE) cur = secs[i].id; else break;
+      }
+    }
+    var y = window.pageYOffset || de.scrollTop || 0;
+    if(!cur && y + (window.innerHeight || de.clientHeight) >= de.scrollHeight - 2){
+      cur = secs[secs.length - 1].id;
+    }
+    setActive(cur);
+    /* 目錄過長時，讓高亮項自動留在可視範圍內 */
+    if(cur && map[cur] && nav && nav.scrollHeight > nav.clientHeight + 4){
+      var a = map[cur], top = a.offsetTop, h = nav.clientHeight;
+      if(top < nav.scrollTop || top + a.offsetHeight > nav.scrollTop + h){
+        nav.scrollTop = Math.max(0, top - h / 2);
+      }
+    }
+  }
+  window.addEventListener('scroll', compute, { passive: true });
+  window.addEventListener('resize', compute);
+  compute();
+})();
+
+document.getElementById('save').addEventListener('click',function(){
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([document.getElementById('observations').textContent],{type:'application/json'}))
+ a.href=url
+ a.download='s1-decision-evaluation-2026-12-18.json'
+ document.body.appendChild(a)
+ a.click()
+ a.remove()
+ setTimeout(function(){URL.revokeObjectURL(url)},5000)
+})
+</script></body></html>

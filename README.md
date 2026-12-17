@@ -5,6 +5,7 @@
 - 🌐 **線上使用 (Live Workbench)**：[https://s1-studio.miniasp.com/](https://s1-studio.miniasp.com/)
 - 📦 **GitHub Repository**：[https://github.com/doggy8088/s1-studio](https://github.com/doggy8088/s1-studio)
 - 📚 **技術文件**：[docs/README.md](docs/README.md)（系統架構、提供者差異、格式對照、測試與部署）
+- [決策模型互動評測報告](https://s1-studio.miniasp.com/reports/decision-models-2026-12-18.html) 比較 Gemini Decision 2、Decision 1、`jev-preview` 與 `jev-latest` 的正確率、分級誤差、延遲與用量。可逐案檢視 736 次請求及匯出 JSON，也可下載[單檔 HTML](public/reports/decision-models-2026-12-18.html) 離線閱讀。
 
 ---
 

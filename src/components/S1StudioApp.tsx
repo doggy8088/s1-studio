@@ -1640,6 +1640,15 @@ export function S1StudioApp() {
               </span>
               <span className="text-zinc-600">·</span>
               <a
+                href="/reports/decision-models-2026-12-18.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-zinc-300 underline underline-offset-4 transition hover:text-amber-300"
+              >
+                模型評測報告
+              </a>
+              <span className="text-zinc-600">·</span>
+              <a
                 href="https://github.com/doggy8088/s1-studio"
                 target="_blank"
                 rel="noopener noreferrer"
