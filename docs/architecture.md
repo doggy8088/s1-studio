@@ -13,9 +13,9 @@ S1 Studio 是純前端的 Next.js App Router 應用程式。所有設定與紀�
 
 正式站在台灣北部執行 [.NET 11 Azure Functions](../azure/S1Studio/Studio.cs)。靜態網站與兩條 API 共用一個網域。詳見[部署與回復流程](azure.md)。
 
-本機與備援站沿用下列兩種執行方式。變更 API 時，請同步維護 Azure、Next.js 和 Pages 的行為，並執行 `make azure-smoke` 比對模擬器回應。
+開發時可使用下列兩種執行方式。變更 API 時，請同步維護 Azure、Next.js 和 Pages 的行為，並執行 `make azure-smoke` 比對模擬器回應。
 
-| 項目 | 本機開發（`make dev`） | Cloudflare Pages 備援環境（`make cf-build`） |
+| 項目 | 本機開發（`make dev`） | Cloudflare Pages 相容建置（`make cf-build`） |
 | --- | --- | --- |
 | 前端 | Next.js 開發伺服器 | 靜態匯出到 `out/`（`output: 'export'`） |
 | `/api/proxy` | [`src/app/api/proxy/route.ts`](../src/app/api/proxy/route.ts)（Route Handler） | [`functions/api/proxy.ts`](../functions/api/proxy.ts)（Pages Function） |

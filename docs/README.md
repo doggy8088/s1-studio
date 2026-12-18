@@ -15,7 +15,7 @@
 | 知道 SystemOne 與 Gemini 的欄位怎麼對應 | [請求格式差異](formats/request.md)、[回應格式差異](formats/response.md) |
 | 在本機開發、新增提供者 | [開發指南](development.md) |
 | 撰寫或執行測試 | [測試策略](testing.md) |
-| 部署 Azure 正式站與回復 DNS | [Azure Functions](azure.md) |
+| 部署 Azure 正式站與回復版本 | [Azure Functions](azure.md) |
 | 了解 CI 流程、設定 Secrets、部署 | [CI/CD](ci-cd.md) |
 | 了解 `/api/proxy` 的行為 | [Proxy 代理協定](proxy.md) |
 | 了解資料存在哪裡、Deep Link 的安全設計 | [資料儲存與 Profile](storage-and-profiles.md) |

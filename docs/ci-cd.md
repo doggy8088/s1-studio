@@ -1,106 +1,28 @@
-# CI/CD
+# 持續整合與部署
 
-正式環境由 `make azure-deploy` 發布至 Azure Functions，詳見[部署與回復流程](azure.md)。目前的 GitHub Actions 工作流程只更新 Cloudflare Pages 備援站。
+正式站 [s1-studio.miniasp.com](https://s1-studio.miniasp.com/) 由 Azure Functions 提供服務。每次發布都使用 [Azure 部署與回復流程](azure.md)。
 
-- **工作流程檔**：[`.github/workflows/deploy-cloudflare-pages.yml`](../.github/workflows/deploy-cloudflare-pages.yml)
-- **正式網址**：<https://s1-studio.miniasp.com/>
-- **Cloudflare Pages 專案名稱**：`s1-studio`（見 [`wrangler.toml`](../wrangler.toml)）
+## GitHub Actions
 
-## 觸發條件
+[驗證工作流程](../.github/workflows/ci.yml) 在推送至 `main`、對 `main` 發出 Pull Request 或手動觸發時執行。工作流程只有讀取原始碼的權限，不會變更雲端資源。
 
-| 事件 | 說明 |
-| --- | --- |
-| `push` 到 `main` | 執行完整流程並部署 Pages 備援站 |
-| 對 `main` 發 Pull Request | 執行同樣的檢查；有 Cloudflare Secrets 時也會執行部署步驟 |
-| `workflow_dispatch` | 在 GitHub Actions 頁面手動觸發 |
+1. 使用 Bun 與 .NET 11 SDK，依照 `bun.lock` 安裝相依套件。
+2. 依序執行 `make typecheck`、`make lint` 和 `make test`。若有設定 `GEMINI_API_KEY`，測試會呼叫 Gemini Decisions API。
+3. 執行 `make azure-build`，先匯出靜態前端，再封裝 .NET 11 Functions 與靜態檔案。CI 結束後不保留 ZIP。
 
-## 流程步驟
+## 發布正式站
 
-```mermaid
-flowchart LR
-  A[Checkout] --> B[Setup Bun]
-  B --> C["bun install<br/>--frozen-lockfile"]
-  C --> D[make typecheck]
-  D --> E[make lint]
-  E --> F[make test]
-  F --> G[make cf-build]
-  G --> H["wrangler pages deploy out"]
+確認 Azure CLI 所選的訂用帳戶後，從要發布的提交執行下列指令。
+
+```sh
+bun install --frozen-lockfile
+make check
+make azure-deploy
+make azure-smoke AZURE_URL=https://s1-studio.miniasp.com
 ```
 
-| 步驟 | 指令 | 失敗時 |
-| --- | --- | --- |
-| 安裝相依套件 | `bun install --frozen-lockfile` | `bun.lock` 與 `package.json` 不一致時失敗，請在本機執行 `bun install` 後提交 `bun.lock` |
-| 型別檢查 | `make typecheck` | 停止，不部署 |
-| 程式碼檢查 | `make lint` | 停止，不部署 |
-| 測試 | `make test` | 停止，不部署 |
-| 建置 | `make cf-build` | 停止，不部署 |
-| 部署 | `cloudflare/wrangler-action@v3` 執行 `pages deploy out --project-name=s1-studio --commit-dirty=true` | 部署失敗 |
+`make azure-deploy` 會重新建置、上傳套件並測試 Azure 預設網址。最後一行會再使用自訂網域驗證 HTTPS、靜態前端、快取、互動報告和 API。若要加上真實模型的測試，請在正式站選取已設定金鑰的 Profile，使用 Proxy Mode 送出一筆測試請求。
 
-任何一個步驟失敗，後面的步驟都不會執行，所以未通過測試的版本不會被部署。
+## Cloudflare Pages 相容性
 
-## Secrets
-
-在 GitHub 的 **Settings → Secrets and variables → Actions** 設定：
-
-| Secret | 必要性 | 用途 |
-| --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | 部署必要 | Cloudflare API Token，需要 Cloudflare Pages 的編輯權限 |
-| `CLOUDFLARE_ACCOUNT_ID` | 部署必要 | Cloudflare 帳戶 ID |
-| `GEMINI_API_KEY` | 選用 | 設定後 CI 會執行真實 Gemini Decisions API 整合測試；未設定時這 3 個測試自動略過 |
-
-用 GitHub CLI 設定：
-
-```bash
-gh secret set GEMINI_API_KEY
-gh secret set CLOUDFLARE_API_TOKEN
-gh secret set CLOUDFLARE_ACCOUNT_ID
-```
-
-部署步驟以 `if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}` 判斷是否執行。
-
-## Pages 部署產物
-
-- **`out/`**：Next.js 靜態匯出的前端檔案。
-- **`functions/`**：Cloudflare Pages 會自動將 `functions/api/proxy.ts` 掛載為 `/api/proxy`，`functions/api/mock-systemone/v1/systemone.ts` 掛載為 `/api/mock-systemone/v1/systemone`（以檔案路徑決定路由）。
-
-## 正式站驗證
-
-```bash
-# 1. 確認版本已更新（頁尾顯示 package.json 的版本）
-curl -s https://s1-studio.miniasp.com/ | grep -o '0\.1\.[0-9]*' | head -1
-
-# 2. 確認正式環境的 Proxy 能轉送到 Gemini（Bearer 會轉成 x-goog-api-key）
-curl -s -X POST https://s1-studio.miniasp.com/api/proxy \
-  -H "Authorization: Bearer $GEMINI_API_KEY" \
-  -H "x-s1-target-url: https://generativelanguage.googleapis.com/v1beta/decisions" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"gemini-decision-2","input":"My order arrived broken.","questions":{"q":{"type":"noul","instructions":"Is the item damaged?"}}}'
-
-# 3. 確認內建模擬器
-curl -s -X POST https://s1-studio.miniasp.com/api/mock-systemone/v1/systemone \
-  -H "Content-Type: application/json" \
-  -d '{"state":"refund please","questions":{"q":{"type":"noul","instructions":"refund?"}}}'
-```
-
-## 手動部署 Pages 備援站
-
-```bash
-npx wrangler login
-make cf-deploy
-```
-
-## 已知警告
-
-- **Node.js 20 淘汰**：`actions/checkout@v4` 與 `cloudflare/wrangler-action@v3` 目前以 Node.js 20 執行，GitHub 會強制改用 Node.js 24 並顯示警告，不影響結果。
-- **`ubuntu-latest` 遷移**：GitHub 宣布 `ubuntu-latest` 會改為 Ubuntu 26，若之後建置出現差異，可改為固定版本（例如 `ubuntu-24.04`）。
-
-## 參考資料
-
-- [GitHub Docs：Using secrets in GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
-- [oven-sh/setup-bun](https://github.com/oven-sh/setup-bun)
-- [cloudflare/wrangler-action](https://github.com/cloudflare/wrangler-action)（目前最新主版本為 `@v4`，本專案仍使用 `@v3`）
-- [Cloudflare Pages：Use Direct Upload with continuous integration](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
-- [Cloudflare Pages：Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)
-- [Wrangler：Pages 指令](https://developers.cloudflare.com/workers/wrangler/commands/pages/)
-- [Cloudflare Pages Functions](https://developers.cloudflare.com/pages/functions/)
-- [GitHub CLI：`gh secret set`](https://cli.github.com/manual/gh_secret_set)
+舊 Pages 專案已移除。共用的 `make cf-build` 與 [Pages Functions](../functions/api) 仍可供其他站台使用，CI 不再讀取 Cloudflare 部署憑證。若要自行發布 Pages，請先建立專案，使用 Wrangler 登入並指定 `make cf-deploy CF_PROJECT=自己的專案名稱`。

@@ -26,8 +26,10 @@
 | `make test` | `bun test`；有 `GEMINI_API_KEY` 時一併執行真實 API 整合測試 |
 | `make build` | 標準 Next.js 建置（含 API 路由） |
 | `make check` | `typecheck` → `lint` → `test` → `build` |
+| `make azure-build` | 建置靜態前端與 .NET 11 Azure Functions 套件 |
+| `make azure-smoke` | 驗證已部署的站台與模擬器回應 |
 | `make cf-build` | Cloudflare Pages 靜態匯出到 `out/` |
-| `make cf-deploy` | 建置後以 `wrangler pages deploy` 部署（需先 `wrangler login`） |
+| `make cf-deploy` | 選用。自行建立 Pages 專案並設定 `CF_PROJECT` 後可手動部署 |
 | `make bump-patch` | 將 `package.json` 的 patch 版本加 1 |
 | `make clean` | 刪除 `.next`、`out`、`tsconfig.tsbuildinfo`、`.cf-api-backup` |
 

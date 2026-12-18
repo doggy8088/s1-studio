@@ -1,6 +1,6 @@
 # Azure 正式站
 
-[S1 Studio](https://s1-studio.miniasp.com/) 使用台灣北部的 Azure Functions Flex Consumption。單一 .NET 11 隔離處理序提供靜態前端、評測報告、模型代理和模擬器。Cloudflare Pages 保留為備援站。
+[S1 Studio](https://s1-studio.miniasp.com/) 使用台灣北部的 Azure Functions Flex Consumption。單一 .NET 11 隔離處理序提供靜態前端、評測報告、模型代理和模擬器。舊的 Cloudflare Pages 專案已移除。
 
 ## 日常部署
 
@@ -19,7 +19,7 @@ make azure-smoke AZURE_URL=https://s1-studio.miniasp.com
 - `make azure-build` 先執行 `make cf-build` 產生共用的靜態匯出。接著將 `dotnet publish` 結果和 `out/` 封裝至 `build/s1-studio.zip`，不會部署到 Pages。
 - `make azure-deploy` 使用目前的 Azure CLI 訂用帳戶，透過 OneDeploy 上傳 ZIP，然後測試 Azure 預設網址。可以用 `AZURE_SUBSCRIPTION`、`AZURE_RG`、`AZURE_APP` 與 `AZURE_URL` 覆寫目標。
 - [站台驗證](../scripts/smoke-azure.ts) 會檢查版本、JS 快取、評測報告兩種路徑與 HTTP 狀態，並用 Pages 的模擬器比對三種題型的 JSON。驗證不需模型金鑰。
-- 既有 [GitHub Actions](../.github/workflows/deploy-cloudflare-pages.yml) 只部署 Pages。更新正式站時要執行上述 Azure 部署流程。
+- [GitHub Actions](../.github/workflows/ci.yml) 只負責驗證與建置。更新正式站時要執行上述 Azure 部署流程。
 
 ## 執行環境
 
@@ -46,13 +46,6 @@ make azure-smoke AZURE_URL=https://s1-studio.miniasp.com
 
 `s1-studio.miniasp.com` 的 CNAME 直接指向 `func-s1-studio-twn.azurewebsites.net`，使用 DNS Only。保留 `asuid.s1-studio.miniasp.com` 的 Azure 驗證 TXT。維持直接指向 Azure 的 CNAME，讓 [Azure 受控憑證](https://learn.microsoft.com/azure/app-service/configure-ssl-certificate) 可以續期。管理憑證時請參考 [Flex Consumption 的站台憑證](https://learn.microsoft.com/azure/azure-functions/flex-consumption-how-to#configure-site-scoped-certificates)。
 
-若發行後發生問題，優先重新部署上一版已驗證的 ZIP。若 Azure 無法服務，先確認 [Pages 備援站](https://s1-studio.pages.dev/) 可用，並在 Pages 確認原自訂網域及憑證可用。以 `cf` 查詢目前唯一的 CNAME，記錄 ID 和原值。下列指令使用 jq，預覽確認後移除最後一行的 `--dry-run` 即可回復先前設定。
+若發行後發生問題，可在獨立的 Git 工作目錄切換至上一版已驗證的 Azure 提交，安裝鎖定的相依套件，再執行 `make azure-deploy`。既有的 Azure 應用程式設定會保留。舊的 Pages 網址已停用，請勿將 CNAME 改回該網址。
 
-```sh
-host=s1-studio.miniasp.com
-record=$(cf dns records list -z miniasp.com --name "$host" --type CNAME)
-id=$(printf '%s' "$record" | jq -er 'select(length == 1 and .[0].content == "func-s1-studio-twn.azurewebsites.net" and .[0].proxied == false) | .[0].id')
-cf dns records edit "${id:?}" -z miniasp.com --body '{"content":"s1-studio.pages.dev","proxied":true,"ttl":1}' --dry-run
-```
-
-變更後重新查詢 DNS、驗證 HTTPS 和模擬器。若要移除 Azure 資源，請先確定 DNS 已經移離該應用程式，避免留下無人使用的 CNAME。
+若要移除 Azure 應用程式，請先確定 DNS 已移離該應用程式，避免留下無人使用的 CNAME。

@@ -191,29 +191,11 @@ make cf-build
 
 登入 Azure CLI 並確認使用正確的訂用帳戶後，執行 `make azure-deploy` 建置、部署與驗證。詳見[部署與回復流程](docs/azure.md)。
 
-## Cloudflare Pages 備援部署
+## 持續整合與其他部署方式
 
-本專案已完整配置 **Cloudflare Pages 靜態匯出 (`out/`) + Cloudflare Pages Functions (`functions/api/*`)**：
+[GitHub Actions](.github/workflows/ci.yml) 在推送至 `main`、開啟合併至 `main` 的 Pull Request 或手動觸發時執行型別檢查、ESLint、測試和 Azure ZIP 建置。發布正式站請使用 `make azure-deploy`。
 
-- `functions/api/proxy.ts` 會自動部署為 Cloudflare Edge Worker `/api/proxy`，負責無狀態代理轉發 SystemOne、Gemini Decisions 與 Microsoft Foundry 決策請求。
-- `functions/api/mock-systemone/v1/systemone.ts` 會自動部署為 `/api/mock-systemone/v1/systemone` 內建沙盒模擬端點。
-
-```bash
-make cf-deploy
-```
-
-### CI/CD（GitHub Actions）
-
-`.github/workflows/deploy-cloudflare-pages.yml` 會在 push 到 `main`、對 `main` 發 Pull Request 或手動觸發時執行：
-
-1. 安裝依賴（`bun install --frozen-lockfile`）
-2. 型別檢查（`make typecheck`）
-3. 程式碼檢查（`make lint`）
-4. 單元與回歸測試（`make test`）
-5. 建置 Cloudflare Pages 靜態匯出（`make cf-build`）
-6. 部署至 Cloudflare Pages（需要 `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID` 兩個 Secret）
-
-任一步驟失敗就不會部署。若在 Repository Secrets 設定 `GEMINI_API_KEY`，CI 也會執行 Gemini Decisions API 的真實整合測試；未設定時這些測試會自動略過。
+專案保留 Cloudflare Pages 相容性。`make cf-build` 只產生靜態匯出，Pages 的兩條 API 位於 `functions/api/`。若自行部署到 Pages，請使用自己的專案和網域。詳見 [CI/CD](docs/ci-cd.md)。
 
 ---
 

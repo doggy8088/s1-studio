@@ -4,7 +4,7 @@
 
 - **本機實作**：[`src/app/api/proxy/route.ts`](../src/app/api/proxy/route.ts)（Next.js Route Handler）
 - [Azure 正式站](../azure/S1Studio/Proxy.cs) 使用 .NET 11 隔離處理序。代理只接受允許清單內的 HTTPS 主機，拒絕重新導向。詳見[自訂端點設定](azure.md)。
-- **Pages 備援實作**：[`functions/api/proxy.ts`](../functions/api/proxy.ts)（Cloudflare Pages Function）
+- **Pages 相容實作**：[`functions/api/proxy.ts`](../functions/api/proxy.ts)（Cloudflare Pages Function）
 - **測試**：[`tests/proxy.test.ts`](../tests/proxy.test.ts) 會用同一組案例測試兩種 TypeScript 實作，Azure 部署後另執行 [站台驗證](../scripts/smoke-azure.ts)
 
 ## 何時需要 Proxy Mode
