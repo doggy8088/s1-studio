@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Azure Functions (.NET isolated)
+/azure/**/bin/
+/azure/**/obj/
+/azure/**/local.settings.json
+/azure/**/.azurefunctions/

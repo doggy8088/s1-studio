@@ -22,7 +22,7 @@
   - **Gemini Decisions API** 預設使用 `gemini-decision-2`，也可選擇 `gemini-decision-1`。兩者都透過 `x-goog-api-key` 驗證，呼叫 `POST https://generativelanguage.googleapis.com/v1beta/decisions`。
 - **雙發送模式（Direct Mode / Proxy Mode）**：
   - **Direct Mode**：由瀏覽器直接發送 `fetch` 請求（適合測試本機已設定 `OLLAMA_ORIGINS` 的 Local Ollama）。
-  - **Proxy Mode**：透過內建無狀態 `/api/proxy`（本機為 Next.js API Route，部署至 Cloudflare Pages 時自動轉換為 Cloudflare Edge Worker `functions/api/proxy.ts`）轉發請求，解決雲端 API CORS 阻擋問題，且不留存任何 Payload 與金鑰。
+  - **Proxy Mode**：透過內建無狀態 `/api/proxy`（正式站採用 Azure Functions，本機與 Cloudflare Pages 也有對應實作）轉發請求，解決雲端 API CORS 阻擋問題，且不留存任何 Payload 與金鑰。
 - **URL Deep Link 匯入**：支援以查詢參數自動建立或切換 Profile、載入場景範本，方便其他網站一鍵跳轉測試（詳見下節）。
 
 #### 1.1 從網址一鍵匯入 Profile 與場景範本 (Deep Link)
@@ -185,7 +185,13 @@ make cf-build
 
 ---
 
-## ☁️ 部署至 Cloudflare Pages（含 Edge Proxy API）
+## 部署至 Azure Functions
+
+正式站 [s1-studio.miniasp.com](https://s1-studio.miniasp.com/) 使用台灣北部的 Azure Functions Flex Consumption。單一 .NET 11 應用程式提供 Next.js 靜態前端、模型代理與內建模擬器。Cloudflare 負責 DNS，CNAME 採 DNS Only。
+
+登入 Azure CLI 並確認使用正確的訂用帳戶後，執行 `make azure-deploy` 建置、部署與驗證。詳見[部署與回復流程](docs/azure.md)。
+
+## Cloudflare Pages 備援部署
 
 本專案已完整配置 **Cloudflare Pages 靜態匯出 (`out/`) + Cloudflare Pages Functions (`functions/api/*`)**：
 

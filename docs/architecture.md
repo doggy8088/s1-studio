@@ -1,6 +1,6 @@
 # 系統架構
 
-本文說明 S1 Studio 的整體架構、雙模式建置、請求流程與模組分工。
+本文說明 S1 Studio 的整體架構、建置與部署、請求流程與模組分工。
 
 - **適用版本**：v0.1.20 以後
 - **相關文件**：[Proxy 代理協定](proxy.md)、[提供者總覽](providers/README.md)、[請求格式差異](formats/request.md)
@@ -9,11 +9,13 @@
 
 S1 Studio 是純前端的 Next.js App Router 應用程式。所有設定與紀錄都存在瀏覽器，伺服器端只有兩個無狀態端點：負責轉送請求的 `/api/proxy`，以及不需外部連線的內建模擬器 `/api/mock-systemone/v1/systemone`。
 
-## 雙模式建置
+## 建置與部署
 
-同一份程式碼有兩種執行方式，伺服器端點分別放在兩個目錄。修改其中一邊時，另一邊必須同步修改（見 [AGENTS.md](../AGENTS.md) 第 2 節）。
+正式站在台灣北部執行 [.NET 11 Azure Functions](../azure/S1Studio/Studio.cs)。靜態網站與兩條 API 共用一個網域。詳見[部署與回復流程](azure.md)。
 
-| 項目 | 本機開發（`make dev`） | Cloudflare Pages 正式環境（`make cf-build`） |
+本機與備援站沿用下列兩種執行方式。變更 API 時，請同步維護 Azure、Next.js 和 Pages 的行為，並執行 `make azure-smoke` 比對模擬器回應。
+
+| 項目 | 本機開發（`make dev`） | Cloudflare Pages 備援環境（`make cf-build`） |
 | --- | --- | --- |
 | 前端 | Next.js 開發伺服器 | 靜態匯出到 `out/`（`output: 'export'`） |
 | `/api/proxy` | [`src/app/api/proxy/route.ts`](../src/app/api/proxy/route.ts)（Route Handler） | [`functions/api/proxy.ts`](../functions/api/proxy.ts)（Pages Function） |

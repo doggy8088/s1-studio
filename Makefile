@@ -1,7 +1,11 @@
-.PHONY: help install dev build cf-build cf-deploy start lint typecheck test check bump-patch clean
+.PHONY: help install dev build cf-build cf-deploy azure-build azure-deploy azure-smoke start lint typecheck test check bump-patch clean
 
 PORT ?= 3000
 CF_PROJECT ?= s1-studio
+AZURE_SUBSCRIPTION ?= $(shell az account show --query id -o tsv)
+AZURE_RG ?= rg-s1-studio-twn
+AZURE_APP ?= func-s1-studio-twn
+AZURE_URL ?= https://$(AZURE_APP).azurewebsites.net
 
 help: ## Show available make targets
 	@echo "S1 Studio (s1-studio) — Common Tasks"
@@ -22,6 +26,16 @@ cf-build: ## Build static export (out/) + Cloudflare Pages Functions (functions/
 
 cf-deploy: cf-build ## Deploy out/ and functions/ to Cloudflare Pages via Wrangler
 	npx wrangler pages deploy out --project-name=$(CF_PROJECT)
+
+azure-build: cf-build ## Package the static export and .NET 11 Functions app
+	bash scripts/package-azure.sh
+
+azure-deploy: azure-build ## Publish to Azure Functions and verify the deployed site
+	az functionapp deployment source config-zip --subscription "$(AZURE_SUBSCRIPTION)" --resource-group "$(AZURE_RG)" --name "$(AZURE_APP)" --src build/s1-studio.zip --build-remote false --timeout 300 --output none
+	$(MAKE) azure-smoke
+
+azure-smoke: ## Check deployed assets and API compatibility without provider keys
+	bun scripts/smoke-azure.ts "$(AZURE_URL)"
 
 start: ## Start Next.js production server (default PORT=3000)
 	bun run start -- --port $(PORT)

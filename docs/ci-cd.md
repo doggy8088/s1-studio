@@ -1,6 +1,6 @@
 # CI/CD
 
-本文說明 GitHub Actions 工作流程、所需的 Secrets，以及部署到 Cloudflare Pages 的方式。
+正式環境由 `make azure-deploy` 發布至 Azure Functions，詳見[部署與回復流程](azure.md)。目前的 GitHub Actions 工作流程只更新 Cloudflare Pages 備援站。
 
 - **工作流程檔**：[`.github/workflows/deploy-cloudflare-pages.yml`](../.github/workflows/deploy-cloudflare-pages.yml)
 - **正式網址**：<https://s1-studio.miniasp.com/>
@@ -10,7 +10,7 @@
 
 | 事件 | 說明 |
 | --- | --- |
-| `push` 到 `main` | 執行完整流程並部署正式環境 |
+| `push` 到 `main` | 執行完整流程並部署 Pages 備援站 |
 | 對 `main` 發 Pull Request | 執行同樣的檢查；有 Cloudflare Secrets 時也會執行部署步驟 |
 | `workflow_dispatch` | 在 GitHub Actions 頁面手動觸發 |
 
@@ -58,12 +58,12 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 
 部署步驟以 `if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}` 判斷是否執行。
 
-## 部署產物
+## Pages 部署產物
 
 - **`out/`**：Next.js 靜態匯出的前端檔案。
 - **`functions/`**：Cloudflare Pages 會自動將 `functions/api/proxy.ts` 掛載為 `/api/proxy`，`functions/api/mock-systemone/v1/systemone.ts` 掛載為 `/api/mock-systemone/v1/systemone`（以檔案路徑決定路由）。
 
-## 部署後驗證
+## 正式站驗證
 
 ```bash
 # 1. 確認版本已更新（頁尾顯示 package.json 的版本）
@@ -82,7 +82,7 @@ curl -s -X POST https://s1-studio.miniasp.com/api/mock-systemone/v1/systemone \
   -d '{"state":"refund please","questions":{"q":{"type":"noul","instructions":"refund?"}}}'
 ```
 
-## 手動部署
+## 手動部署 Pages 備援站
 
 ```bash
 npx wrangler login

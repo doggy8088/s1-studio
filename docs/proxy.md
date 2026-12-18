@@ -1,16 +1,17 @@
 # Proxy 代理協定
 
-`/api/proxy` 是無狀態的轉送端點，用來處理瀏覽器因 CORS 無法直接呼叫的雲端 API。本文說明它的請求標頭、各動作的行為，以及本機與 Cloudflare 兩種實作的差異。
+`/api/proxy` 是無狀態的轉送端點，用來處理瀏覽器因 CORS 無法直接呼叫的雲端 API。本文說明它的請求標頭、各動作的行為，以及 Azure、本機與 Cloudflare 三種實作的差異。
 
 - **本機實作**：[`src/app/api/proxy/route.ts`](../src/app/api/proxy/route.ts)（Next.js Route Handler）
-- **正式環境實作**：[`functions/api/proxy.ts`](../functions/api/proxy.ts)（Cloudflare Pages Function）
-- **測試**：[`tests/proxy.test.ts`](../tests/proxy.test.ts) 會用同一組案例測試兩種實作
+- [Azure 正式站](../azure/S1Studio/Proxy.cs) 使用 .NET 11 隔離處理序。代理只接受允許清單內的 HTTPS 主機，拒絕重新導向。詳見[自訂端點設定](azure.md)。
+- **Pages 備援實作**：[`functions/api/proxy.ts`](../functions/api/proxy.ts)（Cloudflare Pages Function）
+- **測試**：[`tests/proxy.test.ts`](../tests/proxy.test.ts) 會用同一組案例測試兩種 TypeScript 實作，Azure 部署後另執行 [站台驗證](../scripts/smoke-azure.ts)
 
 ## 何時需要 Proxy Mode
 
 | 情境 | 建議模式 | 原因 |
 | --- | --- | --- |
-| 本機 Ollama（`localhost:11434`） | Direct | Cloudflare 上的 Proxy 連不到使用者電腦；請改設定 `OLLAMA_ORIGINS` |
+| 本機 Ollama（`localhost:11434`） | Direct | 雲端 Proxy 連不到使用者電腦；請改設定 `OLLAMA_ORIGINS` |
 | Ollama Cloud、TypeSafe AI | Proxy | 這些 API 未必允許瀏覽器跨網域呼叫 |
 | Cloudflare Workers AI | Proxy | Cloudflare REST API 不提供瀏覽器 CORS |
 | Microsoft Foundry | Proxy（預設）或 Direct | 以 `api-key` 呼叫 Microsoft 決策端點 |
@@ -53,7 +54,7 @@
 
 TypeSafe AI 只查詢 `{root}/v1/models`，按回傳順序取出 `models[].name` 並移除重複項目。其他使用模型探索的端點依序嘗試 `{root}/v1/models`、`{root}/models`、`{root}/api/tags`，只保留名稱含 `clef` 或 `jev` 的模型。
 
-直連與兩種代理共用 [模型清單解析規則](../src/lib/model-discovery.ts)。`{root}` 是去掉 `/v1/systemone` 或 `/v1` 的根網址。代理回傳 `{ "models": [...] }`。
+直連與兩種 TypeScript 代理共用 [模型清單解析規則](../src/lib/model-discovery.ts)。`{root}` 是去掉 `/v1/systemone` 或 `/v1` 的根網址。代理回傳 `{ "models": [...] }`。
 
 Gemini 與 Cloudflare 使用固定模型清單，Microsoft Foundry 使用手動輸入的部署名稱。
 
@@ -61,7 +62,7 @@ Gemini 與 Cloudflare 使用固定模型清單，Microsoft Foundry 使用手動�
 
 轉送到 `{root}/api/pull`，並以串流（NDJSON）回傳拉取進度。
 
-## 兩種實作的差異
+## 本機與 Pages 實作的差異
 
 | 項目 | Next.js（本機） | Cloudflare Pages Function |
 | --- | --- | --- |
@@ -75,9 +76,9 @@ Gemini 相關的三個輔助函式（`isGeminiApiHost`、`resolveGeminiDecisions
 ## 安全性
 
 - **不留存資料**：Proxy 不記錄請求本文與金鑰，也不寫入任何儲存空間。
-- **協定限制**：只接受 `http:` 與 `https:` 目標。
+- Azure 正式站只接受允許清單內的 HTTPS 端點。本機與 Pages 使用 HTTP 或 HTTPS。
 - **金鑰不外洩到錯誤主機**：只有目標主機完全等於 `generativelanguage.googleapis.com` 時，才會把金鑰改放在 `x-goog-api-key`。
-- **已知限制**：Proxy 會轉送到任意公開網址，屬於開放式轉送。若要部署在內部網路，請自行加上允許清單。
+- 本機與 Pages 沒有套用 Azure 的主機允許清單。部署到其他環境時，請先檢查對外連線限制。
 
 ## 參考資料
 
