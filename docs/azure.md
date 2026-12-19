@@ -9,7 +9,7 @@
 ```sh
 az login
 az account show --query '{tenant:tenantId,subscription:id,name:name}'
-az functionapp show -g rg-s1-studio-twn -n func-s1-studio-twn --query '{region:location,host:defaultHostName}'
+az functionapp show -g rg-s1-studio-twn -n func-s1-studio-twn --query '{region:location,host:properties.defaultHostName || defaultHostName}'
 bun install --frozen-lockfile
 make check
 make azure-deploy
